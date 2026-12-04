@@ -1,0 +1,20 @@
+---
+description: Always save work reports as Markdown; commit and push when a git repo exists
+alwaysApply: true
+---
+
+# Reports and Git
+
+After completing a milestone, validation, design decision, or non-trivial work session:
+
+1. Write a short report as a `.md` file under `docs/reports/` (create the folder if needed).
+2. Name files clearly, e.g. `M0-sdk-validation.md`, `M1-implementation.md`.
+3. Prefer the report over leaving findings only in chat.
+
+When a git repository exists in this project:
+
+1. Commit the report (and related intentional changes) with a concise message focused on why.
+2. Push to the tracked remote after the commit succeeds.
+3. Do not force-push; do not skip hooks unless explicitly asked.
+
+If there is no git repo or no remote yet, still save the `.md` report and say that commit/push was skipped for that reason.

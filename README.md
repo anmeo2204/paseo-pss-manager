@@ -2,7 +2,8 @@
 
 Paseo plugin for [Project Skills System (PSS)](https://github.com/anmeo2204/project-skills-system) global maintenance and project session launches.
 
-Target runtime: **Paseo / `@getpaseo/*` 0.18.1**.
+**Version:** 1.0.0 (prepared; publish only after final approval)  
+**Target runtime:** Paseo / `@getpaseo/*` **0.18.1**
 
 ## What it does
 
@@ -30,7 +31,33 @@ One screen with seven actions:
 
 Global Update means: synchronize installed `manage-project-skills` to this pinned release. It is not “upgrade to latest upstream HEAD”.
 
-Known verifiable revisions (exact file hashes) are listed in `shared/pss-pin.ts`, including the earlier pilot install. See `docs/reports/M1.1-final-fix.md`.
+Known verifiable revisions (exact file hashes) are listed in `shared/pss-pin.ts`, including the earlier pilot install.
+
+## Requirements
+
+- Paseo Desktop / daemon **0.18.1**
+- Plugins enabled on the host
+- A CLI matching the daemon version when using the command line (`npx @getpaseo/cli@0.18.1` is fine; an older global `paseo` may reject current daemon config)
+
+## Install
+
+```bash
+npx @getpaseo/cli@0.18.1 plugin install /absolute/path/to/paseo-pss-manager
+npx @getpaseo/cli@0.18.1 plugin reload paseo-pss-manager
+```
+
+Or install the directory from **Paseo Settings → Plugins**.
+
+## Usage
+
+1. Open **PSS Manager** from the sidebar.
+2. Check Global status. **Verify** is always safe (read-only).
+3. Confirm before **Install** or **Update**. Update stays disabled for local/custom trees.
+4. Choose a registered Paseo **project** and a ready **provider** (required; no defaults).
+5. Run a project action. Follow the agent session for PSS Core + Global skill work.
+6. If the prompt was sent but the session UI did not open, open that **existing** agent — do not start a duplicate.
+
+Scan and Verify stay read-only. Setup and Update ask the agent for approval before writing files.
 
 ## Development
 
@@ -40,29 +67,12 @@ npm run typecheck
 npm test
 ```
 
-## Install into Paseo (after review)
-
-M1 does **not** install this plugin into the production daemon automatically.
-
-When you are ready:
-
-1. Enable plugins on the target host.
-2. Install the directory from Paseo Settings → Plugins, or with a CLI that matches the daemon version:
+Isolated runtime acceptance harness (disposable daemon home + disposable `HOME`):
 
 ```bash
-paseo plugin install /absolute/path/to/paseo-pss-manager
-paseo plugin reload paseo-pss-manager
+# daemon already running with matching --home / HOME
+node --import tsx scripts/m2-runtime-acceptance.mjs
 ```
-
-Use a Paseo / CLI build compatible with **0.18.1**. An older global CLI may reject the current daemon config.
-
-## Usage
-
-1. Open **PSS Manager** from the sidebar.
-2. Check Global status; Verify is always safe.
-3. Confirm before Install or Update.
-4. Choose a Paseo project and a ready provider.
-5. Run a project action; follow the agent session for PSS Core + `manage-project-skills` work.
 
 ## Layout
 
@@ -73,5 +83,13 @@ client/main-screen.tsx
 server/global-pss.ts  # install / update / verify
 shared/               # pin, prompts, rpc, session helpers
 prompts/              # scan | setup | verify | update
-docs/reports/         # M0 / M1 reports
+scripts/              # M2 acceptance harness
+docs/reports/         # M0 / M1 / M1.1 / M2 reports
 ```
+
+## Reports
+
+- `docs/reports/M0-sdk-validation.md`
+- `docs/reports/M1-implementation.md`
+- `docs/reports/M1.1-final-fix.md`
+- `docs/reports/M2-runtime-acceptance.md`

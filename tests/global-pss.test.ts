@@ -241,6 +241,52 @@ describe("global PSS contracts", () => {
     }
   });
 
+  it("refuses update when target is edited during staging", async () => {
+    resetGlobalMutationLockForTests();
+    const { layout, root } = await makeLayout();
+    const oldFiles = {
+      "SKILL.md": "# old skill\n",
+      "references/discovery-review.md": "# old discovery\n",
+    };
+    const nextFiles = {
+      "SKILL.md": "# next skill\n",
+      "references/discovery-review.md": "# next discovery\n",
+    };
+    const oldPin = testPin(oldFiles);
+    const nextPin = testPin(nextFiles);
+    try {
+      const installDeps = fixtureDeps(layout, oldFiles, oldPin);
+      assert.equal((await installGlobal(installDeps, true)).ok, true);
+      const knownOld: KnownRevision = {
+        id: "old",
+        commit: "a".repeat(40),
+        label: "Old known",
+        files: oldPin,
+      };
+      const refused = await updateGlobal(
+        {
+          ...installDeps,
+          pinFiles: nextPin,
+          knownRevisions: revisionsFor(nextPin, [knownOld]),
+          materializePinnedSkill: async (workRoot) => {
+            await writeFile(join(layout.targetDir, "SKILL.md"), "external edit during staging\n");
+            return materialize(workRoot, nextFiles);
+          },
+        },
+        true,
+      );
+      assert.equal(refused.ok, false);
+      assert.match(refused.message, /revalidation|during staging/i);
+      assert.equal(await readFile(join(layout.targetDir, "SKILL.md"), "utf8"), "external edit during staging\n");
+      assert.equal(
+        await readFile(join(layout.targetDir, "references", "discovery-review.md"), "utf8"),
+        oldFiles["references/discovery-review.md"],
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects concurrent Global mutations", async () => {
     resetGlobalMutationLockForTests();
     const { layout, root } = await makeLayout();

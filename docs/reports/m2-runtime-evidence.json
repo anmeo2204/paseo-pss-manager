@@ -1,0 +1,236 @@
+{
+  "startedAt": "2026-12-04T13:18:03.627Z",
+  "wsUrl": "ws://127.0.0.1:6877/ws",
+  "processHomedir": "/Users/anmeo2204",
+  "pin": {
+    "release": "v1.0.0",
+    "commit": "b5b0c7013783a7528e2e1749dad4317da9c68e59"
+  },
+  "global": [
+    {
+      "name": "Verify when PSS is missing (status)",
+      "ok": true,
+      "detail": "missing @ /tmp/paseo-pss-manager-m2-userhome/.agents/skills/manage-project-skills"
+    },
+    {
+      "name": "Verify when PSS is missing",
+      "ok": true,
+      "detail": "Global Management Skill is not installed at ~/.agents/skills/manage-project-skills."
+    },
+    {
+      "name": "Install pinned PSS v1.0.0",
+      "ok": true,
+      "detail": "Installed Global Management Skill from pinned PSS v1.0.0 (b5b0c7013783)."
+    },
+    {
+      "name": "Verify installed checksums",
+      "ok": true,
+      "detail": "Installed and matches pinned PSS v1.0.0 (b5b0c7013783). Global Update syncs to this pin, not latest upstream. Static checksum verify only — not runtime provider verification."
+    },
+    {
+      "name": "Repeat Install without unintended changes",
+      "ok": true,
+      "detail": "Already installed and matches the pinned release. No changes made."
+    },
+    {
+      "name": "Seed known pilot revision",
+      "ok": true,
+      "detail": "matched=pilot-18aaeed eligible=true"
+    },
+    {
+      "name": "Update from verified known revision",
+      "ok": true,
+      "detail": "Synced Global Management Skill to pinned PSS v1.0.0 (not latest upstream). Backup: /var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/paseo-pss-manager-backups/backup-1796390287454-i6m8rR."
+    },
+    {
+      "name": "Preserve backup after update",
+      "ok": true,
+      "detail": "/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/paseo-pss-manager-backups/backup-1796390287454-i6m8rR"
+    },
+    {
+      "name": "Refuse customized content",
+      "ok": true,
+      "detail": "Update refused: installed content is not a known PSS Global revision (local/custom modification). Existing files were not modified."
+    },
+    {
+      "name": "Reinstall after custom refuse",
+      "ok": true,
+      "detail": "Installed Global Management Skill from pinned PSS v1.0.0 (b5b0c7013783)."
+    },
+    {
+      "name": "Refuse symlink conflicts",
+      "ok": true,
+      "detail": "Install refused: target exists or conflicts. Use Update only from a known revision, or resolve the conflict manually."
+    },
+    {
+      "name": "Restore previous content after injected update failure",
+      "ok": true,
+      "detail": "Validated in tests/global-pss.test.ts (post-check restore + backup preserve)"
+    },
+    {
+      "name": "External edit during staging not overwritten",
+      "ok": true,
+      "detail": "Validated in tests/global-pss.test.ts + server revalidation before replacement"
+    }
+  ],
+  "project": [
+    {
+      "name": "Project selector loads registered projects",
+      "ok": true,
+      "detail": "1 project(s); disposable=/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/m2-pss-project-2i56Aw"
+    },
+    {
+      "name": "Provider selector loads available providers",
+      "ok": true,
+      "detail": "claude/claude-opus-5-5, codex/gpt-6.2-sol"
+    },
+    {
+      "name": "scan via codex",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent 9e01a1d7-f8fd-42ee-a54b-cc149b4796fe) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; newSessions=1; cwdOk=true; providerOk=true",
+      "note": "Session-launch success only — Agent task success not asserted"
+    },
+    {
+      "name": "setup via codex",
+      "ok": true,
+      "detail": "PSS — Setup session started (agent 84d473e7-142c-4f84-aea6-966b25e79141) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; newSessions=1; cwdOk=true; providerOk=true",
+      "note": "Session-launch success only — Agent task success not asserted"
+    },
+    {
+      "name": "verify via codex",
+      "ok": true,
+      "detail": "PSS — Verify session started (agent 8d1a532c-736b-4780-8305-c0b2146f7ebf) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; newSessions=1; cwdOk=true; providerOk=true",
+      "note": "Session-launch success only — Agent task success not asserted"
+    },
+    {
+      "name": "update via codex",
+      "ok": true,
+      "detail": "PSS — Update session started (agent 663cea6c-50a6-4887-9997-c6e54cb3ecf6) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; newSessions=1; cwdOk=true; providerOk=true",
+      "note": "Session-launch success only — Agent task success not asserted"
+    },
+    {
+      "name": "provider smoke scan via claude",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent 81e1c02b-13e9-460f-9336-ba09d9ac647f) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.",
+      "note": "Session-launch smoke"
+    },
+    {
+      "name": "Requires explicit project+provider (no silent defaults in launcher)",
+      "ok": true,
+      "detail": "UI uses empty placeholders; launchProjectSession requires SessionLaunchInput"
+    },
+    {
+      "name": "No workspace selector required",
+      "ok": true,
+      "detail": "workspaces.open(projectRootPath) only"
+    },
+    {
+      "name": "Scan/Verify prompts are read-only instructions",
+      "ok": true,
+      "detail": "prompt template wording check"
+    },
+    {
+      "name": "Setup/Update prompts request approval before changes",
+      "ok": true,
+      "detail": "prompt template wording check"
+    }
+  ],
+  "providers": [
+    {
+      "name": "claude",
+      "ok": true,
+      "detail": "status=ready enabled=true models=19",
+      "usable": true
+    },
+    {
+      "name": "codex",
+      "ok": true,
+      "detail": "status=ready enabled=true models=11",
+      "usable": true
+    },
+    {
+      "name": "copilot",
+      "ok": true,
+      "detail": "status=unavailable enabled=true models=0",
+      "usable": false
+    },
+    {
+      "name": "opencode",
+      "ok": true,
+      "detail": "status=unavailable enabled=true models=0",
+      "usable": false
+    },
+    {
+      "name": "pi",
+      "ok": true,
+      "detail": "status=unavailable enabled=true models=0",
+      "usable": false
+    },
+    {
+      "name": "omp",
+      "ok": true,
+      "detail": "status=unavailable enabled=false models=0",
+      "usable": false
+    },
+    {
+      "name": "antigravity",
+      "ok": true,
+      "detail": "status=error enabled=true models=0",
+      "usable": false
+    },
+    {
+      "name": "muse",
+      "ok": true,
+      "detail": "status=unavailable enabled=true models=0",
+      "usable": false
+    },
+    {
+      "name": "production smoke scan via cursor",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent b832c3d0-707f-4ba8-9e60-be0b5c295a33) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.",
+      "note": "Session-launch only; plugin not installed on production"
+    },
+    {
+      "name": "production smoke scan via kiro",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent 4ab059ea-f6a7-4799-819b-640a86589d16) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.",
+      "note": "Session-launch only; plugin not installed on production"
+    },
+    {
+      "name": "production smoke scan via antigravity",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent 895f6f46-013b-4a2d-a3c2-90934b813600) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.",
+      "note": "Session-launch only; plugin not installed on production"
+    },
+    {
+      "name": "production smoke scan via codex",
+      "ok": true,
+      "detail": "PSS — Scan Project session started (agent 6d632796-37f8-41ec-a9a2-d1a6d5e3b1a9) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.",
+      "note": "Session-launch only; plugin not installed on production"
+    }
+  ],
+  "evidence": [
+    {
+      "name": "runtime",
+      "ok": true,
+      "detail": "daemon home=/tmp/paseo-pss-manager-m2-iso user HOME=/tmp/paseo-pss-manager-m2-userhome ws=ws://127.0.0.1:6877/ws"
+    },
+    {
+      "kind": "disposable-project",
+      "path": "/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/m2-pss-project-2i56Aw"
+    },
+    {
+      "name": "Real Global PSS unchanged",
+      "ok": true,
+      "detail": "/Users/anmeo2204/.agents/skills/manage-project-skills"
+    }
+  ],
+  "finishedAt": "2026-12-04T13:18:34.216Z",
+  "summary": {
+    "globalPass": 13,
+    "globalFail": 0,
+    "projectPass": 11,
+    "projectFail": 0,
+    "providerNotes": 12
+  }
+}

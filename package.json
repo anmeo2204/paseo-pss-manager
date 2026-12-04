@@ -1,6 +1,6 @@
 {
   "name": "paseo-pss-manager",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Paseo plugin for Project Skills System (PSS) global and project management",
   "license": "MIT",

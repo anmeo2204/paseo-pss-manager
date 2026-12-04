@@ -494,6 +494,55 @@ export async function updateGlobal(deps: GlobalDeps, confirmed: true) {
     try {
       backupPath = await snapshotTarget(deps, deps.layout.targetDir);
       const staged = await deps.materializePinnedSkill(workRoot);
+
+      // Revalidate after staging (may include network) and immediately before replacement.
+      // An external edit during staging must not be overwritten.
+      const fresh = await readGlobalStatus(deps);
+      if (fresh.status === "installed" && fresh.matchesPin) {
+        return {
+          ok: true as const,
+          action: "update" as const,
+          status: fresh,
+          backupPath,
+          message: `Already at pinned PSS ${PSS_RELEASE} (revalidated after staging). Global Update does not follow latest upstream automatically. Backup preserved at ${backupPath}.`,
+        };
+      }
+      if (fresh.status === "conflict") {
+        return {
+          ok: false as const,
+          action: "update" as const,
+          status: fresh,
+          backupPath,
+          restored: false,
+          message: `Update refused after revalidation: filesystem conflict appeared during staging. Existing files were not modified. Backup preserved at ${backupPath}.`,
+        };
+      }
+      if (fresh.status !== "installed" || fresh.localEditsDetected || !fresh.updateEligible) {
+        return {
+          ok: false as const,
+          action: "update" as const,
+          status: fresh,
+          backupPath,
+          restored: false,
+          message: `Update refused after revalidation: target changed during staging and is no longer a known eligible revision. Existing files were not modified. Backup preserved at ${backupPath}.`,
+        };
+      }
+      if (
+        before.status === "installed" &&
+        fresh.matchedKnownRevision &&
+        before.matchedKnownRevision &&
+        fresh.matchedKnownRevision !== before.matchedKnownRevision
+      ) {
+        return {
+          ok: false as const,
+          action: "update" as const,
+          status: fresh,
+          backupPath,
+          restored: false,
+          message: `Update refused after revalidation: installed known revision changed during staging (${before.matchedKnownRevision} → ${fresh.matchedKnownRevision}). Existing files were not modified. Backup preserved at ${backupPath}.`,
+        };
+      }
+
       const replacement = join(workRoot, "replacement");
       await rename(staged, replacement);
       await rename(deps.layout.targetDir, retired);

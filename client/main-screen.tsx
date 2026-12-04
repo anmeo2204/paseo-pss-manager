@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { resolveUsableProviders, type UsableProvider } from "../shared/providers";
-import { projectActions, type ProjectAction } from "../shared/prompts";
+import { PLUGIN_VERSION, PSS_COMMIT, PSS_RELEASE } from "../shared/pss-pin";
 import {
   globalInstallRpc,
   globalStatusRpc,
@@ -25,13 +25,6 @@ import {
 import { launchProjectSession } from "../shared/session";
 
 type ConfirmKind = "install" | "update" | null;
-
-const actionLabels: Record<ProjectAction, string> = {
-  scan: "Scan Project",
-  setup: "Setup PSS",
-  verify: "Verify PSS",
-  update: "Update PSS",
-};
 
 const unsetValue = "";
 
@@ -47,6 +40,29 @@ function statusSummary(status: GlobalStatus | undefined, pending: boolean, error
   }
   if (status.status === "conflict") return "Conflict at install target.";
   return status.message;
+}
+
+function globalGuidance(status: GlobalStatus | undefined): string | null {
+  if (!status) return null;
+  if (status.status === "missing") {
+    return "Install places the pinned Global Management Skill into ~/.agents/skills/. It does not install Project Skills.";
+  }
+  if (status.status === "installed" && status.matchesPin) {
+    return "Verify checks Global Skill inventory and checksums against the supported pin. It is not provider runtime discovery.";
+  }
+  if (status.status === "installed" && status.updateEligible) {
+    return "Update synchronizes the Global Management Skill to the supported pinned revision after backup. It does not follow latest upstream.";
+  }
+  if (status.status === "installed" && status.localEditsDetected) {
+    return "Installed content does not match a known revision. Do not overwrite blindly — back up, compare hashes, and resolve custom changes manually before any sync.";
+  }
+  if (status.status === "conflict") {
+    return `Filesystem conflict at ${status.targetPath}. Resolve symlink/extra-file issues safely before Install or Update. ${status.details?.join(" ") ?? ""}`.trim();
+  }
+  if (status.status === "error") {
+    return status.message;
+  }
+  return null;
 }
 
 export function MainScreen({ theme, host, layout, navigation }: PluginScreenProps) {
@@ -76,7 +92,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   const [providerKey, setProviderKey] = useState<string>(unsetValue);
   const [confirm, setConfirm] = useState<ConfirmKind>(null);
   const [globalBusy, setGlobalBusy] = useState(false);
-  const [projectBusy, setProjectBusy] = useState<ProjectAction | null>(null);
+  const [projectBusy, setProjectBusy] = useState(false);
   const [lastMessage, setLastMessage] = useState("");
 
   const selectedProject = useMemo(() => {
@@ -142,21 +158,20 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
     }
   }
 
-  async function runProjectAction(action: ProjectAction) {
+  async function runManageProjectSkills() {
     if (projectBusy) return;
     if (!selectedProject) {
-      toast.error("Select a project explicitly before running an action.");
+      toast.error("Select a project explicitly before managing skills.");
       return;
     }
     if (!selectedProvider) {
-      toast.error("Select a provider explicitly before running an action.");
+      toast.error("Select a provider explicitly before managing skills.");
       return;
     }
-    setProjectBusy(action);
+    setProjectBusy(true);
     setLastMessage("");
     try {
       const result = await launchProjectSession(paseo, navigation, {
-        action,
         projectRootPath: selectedProject.projectRootPath,
         provider: selectedProvider,
       });
@@ -168,7 +183,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
       setLastMessage(message);
       toast.error(message);
     } finally {
-      setProjectBusy(null);
+      setProjectBusy(false);
     }
   }
 
@@ -189,13 +204,27 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   ];
 
   const status = statusQuery.data;
-  const busy = globalBusy || projectBusy !== null;
-  const updateDisabled =
-    busy ||
-    status?.status !== "installed" ||
-    status.matchesPin ||
-    status.localEditsDetected ||
-    !status.updateEligible;
+  const busy = globalBusy || projectBusy;
+  const guidance = globalGuidance(status);
+  const showInstall = status?.status === "missing";
+  const showVerify = status?.status === "installed" && status.matchesPin;
+  const showUpdate =
+    status?.status === "installed" && status.updateEligible && !status.localEditsDetected && !status.matchesPin;
+  const showWarning =
+    status?.status === "conflict" ||
+    status?.status === "error" ||
+    (status?.status === "installed" && status.localEditsDetected);
+
+  const installedRevisionHint =
+    status?.status === "installed"
+      ? status.matchesPin
+        ? `matched ${status.pin.release}`
+        : status.matchedKnownRevision
+          ? `matched ${status.matchedKnownRevision}`
+          : "unknown/custom"
+      : status?.status === "missing"
+        ? "not installed"
+        : null;
 
   return (
     <ScrollView
@@ -207,48 +236,11 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           PSS Manager
         </Text>
         <Text style={{ color: theme.colors.foregroundMuted }}>
-          Global Management Skill syncs to pinned PSS {status?.pin.release ?? "v1.0.0"}, not latest upstream.
+          Lightweight entry point for PSS management. One Manage Project Skills session per launch.
         </Text>
       </View>
 
-      <SettingsSection title="Global PSS">
-        <SettingsCard>
-          <SettingsRow
-            label="Installation"
-            hint={statusSummary(status, statusQuery.isPending, statusQuery.isError)}
-          />
-          {status?.status === "installed" && (
-            <SettingsRow
-              label="Pin"
-              hint={`${status.pin.release} · ${status.pin.commit.slice(0, 12)}${status.matchedKnownRevision ? ` · matched ${status.matchedKnownRevision}` : ""}`}
-            />
-          )}
-          {status && status.status !== "missing" && <SettingsRow label="Notes" hint={status.message} />}
-          <SettingsAction
-            label="Verify"
-            hint="Read-only checksum and inventory check. Not runtime provider verification."
-            actionLabel={globalBusy ? "Working…" : "Verify"}
-            disabled={busy}
-            onPress={() => void runVerify()}
-          />
-          <SettingsAction
-            label="Install"
-            hint="Install pinned manage-project-skills into ~/.agents/skills/. Confirmation required."
-            actionLabel="Install…"
-            disabled={busy || status?.status === "installed"}
-            onPress={() => setConfirm("install")}
-          />
-          <SettingsAction
-            label="Update"
-            hint="Sync a known PSS Global revision to the pinned release after backup. Blocks local/custom content."
-            actionLabel="Update…"
-            disabled={updateDisabled}
-            onPress={() => setConfirm("update")}
-          />
-        </SettingsCard>
-      </SettingsSection>
-
-      <SettingsSection title="Project PSS">
+      <SettingsSection title="Project Management">
         <SettingsCard>
           {projectsQuery.isPending && <SettingsRow label="Projects" hint="Loading…" />}
           {projectsQuery.isError && (
@@ -297,20 +289,62 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
             />
           )}
 
-          {projectActions.map((action) => (
-            <SettingsAction
-              key={action}
-              label={actionLabels[action]}
+          <SettingsAction
+            label="Manage Project Skills"
+            hint="Opens one new Agent Session with a unified management prompt. Initial analysis is read-only; changes need explicit approval."
+            actionLabel={projectBusy ? "Starting…" : "Manage"}
+            disabled={busy || !selectedProject || !selectedProvider}
+            onPress={() => void runManageProjectSkills()}
+          />
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection title="Global PSS Management">
+        <SettingsCard>
+          <SettingsRow
+            label="Installation"
+            hint={statusSummary(status, statusQuery.isPending, statusQuery.isError)}
+          />
+          {guidance ? <SettingsRow label="About this action" hint={guidance} /> : null}
+          {showWarning ? (
+            <SettingsRow
+              label="Warning"
               hint={
-                action === "scan" || action === "verify"
-                  ? "Launches a read-only agent session in the project directory."
-                  : "Launches an agent session that must ask before writing project files."
+                status?.status === "conflict"
+                  ? status.message
+                  : status?.status === "error"
+                    ? status.message
+                    : "Unknown or customized Global content detected. Prefer Verify/manual review; Update stays blocked."
               }
-              actionLabel={projectBusy === action ? "Starting…" : "Run"}
-              disabled={busy || !selectedProject || !selectedProvider}
-              onPress={() => void runProjectAction(action)}
             />
-          ))}
+          ) : null}
+          {showInstall ? (
+            <SettingsAction
+              label="Install"
+              hint="Install the pinned Global Management Skill only."
+              actionLabel="Install…"
+              disabled={busy}
+              onPress={() => setConfirm("install")}
+            />
+          ) : null}
+          {showVerify ? (
+            <SettingsAction
+              label="Verify"
+              hint="Read-only inventory and checksum check."
+              actionLabel={globalBusy ? "Working…" : "Verify"}
+              disabled={busy}
+              onPress={() => void runVerify()}
+            />
+          ) : null}
+          {showUpdate ? (
+            <SettingsAction
+              label="Update"
+              hint="Sync a known Global revision to the supported pin after backup."
+              actionLabel="Update…"
+              disabled={busy}
+              onPress={() => setConfirm("update")}
+            />
+          ) : null}
         </SettingsCard>
       </SettingsSection>
 
@@ -319,6 +353,20 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {lastMessage}
         </Text>
       ) : null}
+
+      <View style={{ gap: 4, paddingTop: compact ? 8 : 12, opacity: 0.85 }}>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+          PSS Core supported: {status?.pin.release ?? PSS_RELEASE} ({(status?.pin.commit ?? PSS_COMMIT).slice(0, 12)})
+        </Text>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+          PSS Manager: {PLUGIN_VERSION}
+        </Text>
+        {installedRevisionHint ? (
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+            Global revision: {installedRevisionHint}
+          </Text>
+        ) : null}
+      </View>
 
       <Modal
         title={confirm === "install" ? "Install Global PSS?" : "Update Global PSS?"}
@@ -331,11 +379,11 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           <View style={{ gap: 12 }}>
             <Text style={{ color: theme.colors.foreground }}>
               {confirm === "install"
-                ? "This installs the pinned manage-project-skills files into ~/.agents/skills/. Existing targets are never overwritten."
-                : "This backs up the current known Global skill revision, then syncs it to the pinned PSS v1.0.0 release (not latest upstream). Local/custom content is blocked."}
+                ? "This installs the pinned manage-project-skills files into ~/.agents/skills/. Existing targets are never overwritten. Project Skills are not installed by this action."
+                : "This backs up the current known Global skill revision, then syncs it to the pinned PSS release (not latest upstream). Local/custom content is blocked."}
             </Text>
             <Text style={{ color: theme.colors.foregroundMuted }}>
-              Pin: {status?.pin.release ?? "v1.0.0"} @ {(status?.pin.commit ?? "b5b0c7013783a7528e2e1749dad4317da9c68e59").slice(0, 12)}
+              Pin: {status?.pin.release ?? PSS_RELEASE} @ {(status?.pin.commit ?? PSS_COMMIT).slice(0, 12)}
             </Text>
             <View style={{ flexDirection: "row", gap: 12, justifyContent: "flex-end" }}>
               <Pressable onPress={() => setConfirm(null)} disabled={globalBusy}>

@@ -1,0 +1,59 @@
+{
+  "startedAt": "2026-12-04T14:59:44.561Z",
+  "wsUrl": "ws://127.0.0.1:6767/ws",
+  "pin": {
+    "release": "v1.0.0",
+    "commit": "b5b0c7013783a7528e2e1749dad4317da9c68e59"
+  },
+  "checks": [
+    {
+      "name": "Global status auto-inspect RPC",
+      "ok": true,
+      "detail": "installed; matchesPin=true; updateEligible=false"
+    },
+    {
+      "name": "Global Verify (matching pin)",
+      "ok": true,
+      "detail": "Installed and matches pinned PSS v1.0.0 (b5b0c7013783). Global Update syncs to this pin, not latest upstream. Static checksum verify only — not runtime provider verification."
+    },
+    {
+      "name": "Provider discovery for disposable project",
+      "ok": true,
+      "detail": "codex/gpt-6.2-sol"
+    },
+    {
+      "name": "Setup workflow: one Manage session",
+      "ok": true,
+      "detail": "PSS — Manage Project Skills session started (agent 16f0e83a-1826-4f9d-94af-91a19d344107) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; new=1; cwdOk=true; providerOk=true",
+      "note": "Session-launch only — Agent task completion not asserted",
+      "agentId": "16f0e83a-1826-4f9d-94af-91a19d344107",
+      "projectRoot": "/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/m3-pss-setup-ZpcmYR",
+      "promptTitle": "PSS — Manage Project Skills",
+      "action": "manage",
+      "promptBytes": 1278
+    },
+    {
+      "name": "Maintenance workflow: independent new Manage session",
+      "ok": true,
+      "detail": "PSS — Manage Project Skills session started (agent 393d46cc-dfb1-4b9a-b2bd-e37f5a5b333d) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.; new=1; independent of archived setup session",
+      "note": "Session-launch only — Agent task completion not asserted",
+      "agentId": "393d46cc-dfb1-4b9a-b2bd-e37f5a5b333d",
+      "projectRoot": "/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/m3-pss-maint-1KiXVC"
+    },
+    {
+      "name": "Unified prompt wording (read-only start + approval)",
+      "ok": true,
+      "detail": "manage.md / shared/prompts.ts"
+    },
+    {
+      "name": "Real Global PSS unchanged",
+      "ok": true,
+      "detail": "/Users/anmeo2204/.agents/skills/manage-project-skills"
+    }
+  ],
+  "finishedAt": "2026-12-04T14:59:46.592Z",
+  "summary": {
+    "pass": 7,
+    "fail": 0
+  }
+}

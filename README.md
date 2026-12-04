@@ -1,24 +1,43 @@
 # Paseo PSS Manager
 
-Paseo plugin for [Project Skills System (PSS)](https://github.com/anmeo2204/project-skills-system) global maintenance and project session launches.
+Paseo plugin for [Project Skills System (PSS)](https://github.com/anmeo2204/project-skills-system) global maintenance and project skill management sessions.
 
 **Version:** 1.0.0 (prepared; publish only after final approval)  
 **Target runtime:** Paseo / `@getpaseo/*` **0.18.1**
 
 ## What it does
 
-One screen with seven actions:
+One compact screen, ordered for daily use:
 
-**Global PSS** (local commands via plugin server RPC)
+1. **Project** selector (explicit; required)
+2. **Provider** selector (explicit; required)
+3. **Manage Project Skills** — one primary button
+4. **Global PSS Management** — contextual Install / Verify / Update
+5. **Version footer** — PSS Core pin, plugin version, Global revision hint
 
-- **Verify** — read-only inventory + SHA-256 check of `~/.agents/skills/manage-project-skills/`
-- **Install** — confirmed install of the pinned Global Management Skill
-- **Update** — sync a **known** Global revision to the pinned release after backup (blocks local/custom content; does **not** follow latest upstream)
+### Manage Project Skills
 
-**Project PSS** (native Paseo agent sessions)
+Each click creates **one new** native Paseo Agent Session in the selected project with the selected provider and a **unified** management prompt. The Agent discovers `manage-project-skills`, inspects the project (read-only first), discusses recommendations, and waits for explicit approval before any Skill install/update/remove/overwrite.
 
-- Explicit Project + Provider selectors (no silent defaults)
-- **Scan / Setup / Verify / Update** → `workspaces.open(projectRoot)` → create agent → send prompt → `navigation.openAgent`
+- Multiple management actions may happen inside that Session.
+- Archive when done; a later operation starts a **new** Session from current project state.
+- No session database, resume engine, or orchestration layer.
+- Existing duplicate-launch protection and navigation-failure handling are preserved.
+
+Session creation ≠ Agent task completion.
+
+### Global PSS Management
+
+Status is inspected automatically when the screen opens. Actions are contextual:
+
+| Status | Action |
+|---|---|
+| Missing | **Install** — pinned Global Management Skill only (not Project Skills) |
+| Installed and matches supported pin | **Verify** — inventory + checksums (not provider runtime discovery) |
+| Known older revision eligible for sync | **Update** — synchronize to the supported pin after backup |
+| Unknown/customized content or filesystem conflict | Warning + safe resolution guidance (Update blocked) |
+
+Confirmations, filesystem safety, backup, recovery, and concurrency protections are unchanged. There is **no** automatic latest-release update.
 
 ## Pin
 
@@ -51,13 +70,11 @@ Or install the directory from **Paseo Settings → Plugins**.
 ## Usage
 
 1. Open **PSS Manager** from the sidebar.
-2. Check Global status. **Verify** is always safe (read-only).
-3. Confirm before **Install** or **Update**. Update stays disabled for local/custom trees.
-4. Choose a registered Paseo **project** and a ready **provider** (required; no defaults).
-5. Run a project action. Follow the agent session for PSS Core + Global skill work.
-6. If the prompt was sent but the session UI did not open, open that **existing** agent — do not start a duplicate.
-
-Scan and Verify stay read-only. Setup and Update ask the agent for approval before writing files.
+2. Choose a registered Paseo **project** and a ready **provider** (required; no defaults).
+3. Click **Manage Project Skills**. Follow the Agent Session: review recommendations, approve changes explicitly, then verify.
+4. If the prompt was sent but the session UI did not open, open that **existing** agent — do not start a duplicate.
+5. For later maintenance, start a new Manage session (optionally with a different provider). Context is rebuilt from the project, not from archived sessions.
+6. Use **Global PSS Management** below for Install / Verify / Update of the Global Management Skill only. **Verify** is always safe when shown; confirm before **Install** or **Update**.
 
 ## Development
 
@@ -67,11 +84,14 @@ npm run typecheck
 npm test
 ```
 
-Isolated runtime acceptance harness (disposable daemon home + disposable `HOME`):
+Runtime acceptance harnesses:
 
 ```bash
-# daemon already running with matching --home / HOME
+# M2 isolated daemon + disposable HOME (Global matrix)
 node --import tsx scripts/m2-runtime-acceptance.mjs
+
+# M3 UX on a running daemon (disposable setup + maintenance Manage sessions)
+node --import tsx scripts/m3-ux-acceptance.mjs
 ```
 
 ## Layout
@@ -82,9 +102,9 @@ index.server.ts       # Global RPCs
 client/main-screen.tsx
 server/global-pss.ts  # install / update / verify
 shared/               # pin, prompts, rpc, session helpers
-prompts/              # scan | setup | verify | update
-scripts/              # M2 acceptance harness
-docs/reports/         # M0 / M1 / M1.1 / M2 reports
+prompts/manage.md     # unified management prompt
+scripts/              # runtime acceptance harness
+docs/reports/         # M0–M3 reports
 ```
 
 ## Reports
@@ -93,3 +113,5 @@ docs/reports/         # M0 / M1 / M1.1 / M2 reports
 - `docs/reports/M1-implementation.md`
 - `docs/reports/M1.1-final-fix.md`
 - `docs/reports/M2-runtime-acceptance.md`
+- `docs/reports/M2.1-live-ui-acceptance.md`
+- `docs/reports/M3-ux-workflow-simplification.md`

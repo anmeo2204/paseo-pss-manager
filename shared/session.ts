@@ -1,9 +1,7 @@
-import type { ProjectAction } from "./prompts";
-import { projectActionTitles, promptTemplates } from "./prompts";
+import { MANAGEMENT_ACTION, MANAGEMENT_SESSION_TITLE, managementPrompt } from "./prompts";
 import type { UsableProvider } from "./providers";
 
 export type SessionLaunchInput = {
-  action: ProjectAction;
   projectRootPath: string;
   provider: UsableProvider;
 };
@@ -59,13 +57,17 @@ type AgentHandle = Awaited<
   ReturnType<Awaited<ReturnType<SessionLauncherApi["workspaces"]["open"]>>["agents"]["create"]>
 >;
 
+/**
+ * One click → one new native Agent Session in the selected project with the selected provider.
+ * No session database, resume engine, or orchestration layer.
+ */
 export async function launchProjectSession(
   paseo: SessionLauncherApi,
   navigation: SessionNavigation,
   input: SessionLaunchInput,
 ): Promise<SessionLaunchResult> {
-  const title = projectActionTitles[input.action];
-  const prompt = promptTemplates[input.action];
+  const title = MANAGEMENT_SESSION_TITLE;
+  const prompt = managementPrompt;
   let handle: AgentHandle | undefined;
   let created = false;
   let promptSent = false;
@@ -79,7 +81,7 @@ export async function launchProjectSession(
       },
       title,
       labels: {
-        "paseo-pss-manager.action": input.action,
+        "paseo-pss-manager.action": MANAGEMENT_ACTION,
         "paseo-pss-manager.project": input.projectRootPath,
       },
     });

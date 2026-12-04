@@ -14,7 +14,7 @@ import { createPaseoClient } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { launchProjectSession } from "../shared/session.ts";
 import { resolveUsableProviders } from "../shared/providers.ts";
-import { promptTemplates } from "../shared/prompts.ts";
+import { managementPrompt } from "../shared/prompts.ts";
 import {
   PSS_COMMIT,
   PSS_GLOBAL_FILES,
@@ -233,10 +233,9 @@ async function agentIds(client) {
   return new Set((listed.entries ?? []).map((e) => e.agent?.id ?? e.id).filter(Boolean));
 }
 
-async function smokeLaunch(client, projectRoot, provider, action) {
+async function smokeLaunch(client, projectRoot, provider) {
   const before = await agentIds(client);
   const result = await launchProjectSession(client, undefined, {
-    action,
     projectRootPath: projectRoot,
     provider,
   });
@@ -252,7 +251,7 @@ async function smokeLaunch(client, projectRoot, provider, action) {
     cwdOk = snap?.cwd === projectRoot;
     providerOk = snap?.provider === provider.provider;
   }
-  return { result, newCount, cwdOk, providerOk, promptLen: promptTemplates[action].length };
+  return { result, newCount, cwdOk, providerOk, promptLen: managementPrompt.length };
 }
 
 async function runProjectMatrix() {
@@ -286,30 +285,48 @@ async function runProjectMatrix() {
     const primary = usable.find((u) => u.provider === "codex") || usable[0];
     if (!primary) return;
 
-    for (const action of ["scan", "setup", "verify", "update"]) {
-      const smoke = await smokeLaunch(client, projectRoot, primary, action);
-      const ok =
-        smoke.result.ok === true &&
-        smoke.result.created === true &&
-        smoke.result.promptSent === true &&
-        smoke.newCount === 1 &&
-        smoke.cwdOk &&
-        smoke.providerOk;
-      record("project", {
-        name: `${action} via ${primary.provider}`,
-        ok,
-        detail: `${smoke.result.message}; newSessions=${smoke.newCount}; cwdOk=${smoke.cwdOk}; providerOk=${smoke.providerOk}`,
-        note: "Session-launch success only — Agent task success not asserted",
-      });
-      if (smoke.result.agentId) {
-        await client.agents.ref(smoke.result.agentId).archive().catch(() => undefined);
-      }
+    // Setup-style launch: empty disposable project, one Manage session.
+    const setupSmoke = await smokeLaunch(client, projectRoot, primary);
+    const setupOk =
+      setupSmoke.result.ok === true &&
+      setupSmoke.result.created === true &&
+      setupSmoke.result.promptSent === true &&
+      setupSmoke.newCount === 1 &&
+      setupSmoke.cwdOk &&
+      setupSmoke.providerOk;
+    record("project", {
+      name: `manage (setup workflow) via ${primary.provider}`,
+      ok: setupOk,
+      detail: `${setupSmoke.result.message}; newSessions=${setupSmoke.newCount}; cwdOk=${setupSmoke.cwdOk}; providerOk=${setupSmoke.providerOk}`,
+      note: "Session-launch success only — Agent task success not asserted",
+    });
+    if (setupSmoke.result.agentId) {
+      await client.agents.ref(setupSmoke.result.agentId).archive().catch(() => undefined);
+    }
+
+    // Maintenance-style launch: second session reconstructs context (no archive dependency).
+    const maintenanceSmoke = await smokeLaunch(client, projectRoot, primary);
+    const maintenanceOk =
+      maintenanceSmoke.result.ok === true &&
+      maintenanceSmoke.result.created === true &&
+      maintenanceSmoke.result.promptSent === true &&
+      maintenanceSmoke.newCount === 1 &&
+      maintenanceSmoke.cwdOk &&
+      maintenanceSmoke.providerOk;
+    record("project", {
+      name: `manage (maintenance workflow) via ${primary.provider}`,
+      ok: maintenanceOk,
+      detail: `${maintenanceSmoke.result.message}; newSessions=${maintenanceSmoke.newCount}; independent of prior session`,
+      note: "Session-launch success only — Agent task success not asserted",
+    });
+    if (maintenanceSmoke.result.agentId) {
+      await client.agents.ref(maintenanceSmoke.result.agentId).archive().catch(() => undefined);
     }
 
     for (const provider of usable.filter((u) => u.provider !== primary.provider)) {
-      const smoke = await smokeLaunch(client, projectRoot, provider, "scan");
+      const smoke = await smokeLaunch(client, projectRoot, provider);
       record("project", {
-        name: `provider smoke scan via ${provider.provider}`,
+        name: `provider smoke manage via ${provider.provider}`,
         ok: smoke.result.ok === true && smoke.result.created === true,
         detail: smoke.result.message,
         note: "Session-launch smoke",
@@ -330,13 +347,13 @@ async function runProjectMatrix() {
       detail: "workspaces.open(projectRootPath) only",
     });
     record("project", {
-      name: "Scan/Verify prompts are read-only instructions",
-      ok: /read-only|do not modify|without changing/i.test(promptTemplates.scan + promptTemplates.verify),
+      name: "Unified prompt keeps initial analysis read-only",
+      ok: /read-only/i.test(managementPrompt) && /Do not automatically install/i.test(managementPrompt),
       detail: "prompt template wording check",
     });
     record("project", {
-      name: "Setup/Update prompts request approval before changes",
-      ok: /approv|confirm|permission|ask before/i.test(promptTemplates.setup + promptTemplates.update),
+      name: "Unified prompt requires approval before changes",
+      ok: /Wait for explicit approval/i.test(managementPrompt),
       detail: "prompt template wording check",
     });
   });
@@ -372,9 +389,9 @@ async function smokeExtraProvidersOnProduction() {
         });
         continue;
       }
-      const smoke = await smokeLaunch(client, projectRoot, provider, "scan");
+      const smoke = await smokeLaunch(client, projectRoot, provider);
       record("providers", {
-        name: `production smoke scan via ${name}`,
+        name: `production smoke manage via ${name}`,
         ok: smoke.result.ok === true && smoke.result.created === true,
         detail: smoke.result.message,
         note: "Session-launch only; plugin not installed on production",

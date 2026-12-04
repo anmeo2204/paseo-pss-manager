@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { promptTemplates } from "../shared/prompts";
+import { MANAGEMENT_ACTION, MANAGEMENT_SESSION_TITLE, managementPrompt } from "../shared/prompts";
 import { launchProjectSession, type SessionLauncherApi } from "../shared/session";
 
 function createApi(options?: {
@@ -70,23 +70,24 @@ function createApi(options?: {
   };
 }
 
+const sampleProvider = {
+  provider: "cursor",
+  label: "Cursor",
+  model: "composer",
+  modeId: "ask",
+  selection: "cursor/composer",
+} as const;
+
 describe("launchProjectSession", () => {
-  it("opens workspace, creates session, sends prompt, and navigates", async () => {
+  it("opens workspace, creates one manage session, sends unified prompt, and navigates", async () => {
     const fixture = createApi();
     const openedAgents: string[] = [];
     const result = await launchProjectSession(
       fixture.api,
       { openAgent: ({ agentId }) => openedAgents.push(agentId) },
       {
-        action: "scan",
         projectRootPath: "/tmp/project",
-        provider: {
-          provider: "cursor",
-          label: "Cursor",
-          model: "composer",
-          modeId: "ask",
-          selection: "cursor/composer",
-        },
+        provider: sampleProvider,
       },
     );
 
@@ -98,8 +99,13 @@ describe("launchProjectSession", () => {
       assert.equal(result.agentId, "agent_1");
     }
     assert.deepEqual(fixture.opens, ["/tmp/project"]);
-    assert.equal(fixture.sent[0], promptTemplates.scan);
+    assert.equal(fixture.sent[0], managementPrompt);
     assert.deepEqual(openedAgents, ["agent_1"]);
+    assert.equal((fixture.creates[0] as { title: string }).title, MANAGEMENT_SESSION_TITLE);
+    assert.equal(
+      (fixture.creates[0] as { labels: Record<string, string> }).labels["paseo-pss-manager.action"],
+      MANAGEMENT_ACTION,
+    );
   });
 
   it("archives and refuses when placement mismatches before prompt send", async () => {
@@ -108,7 +114,6 @@ describe("launchProjectSession", () => {
       fixture.api,
       { openAgent: () => undefined },
       {
-        action: "verify",
         projectRootPath: "/tmp/project",
         provider: {
           provider: "cursor",
@@ -137,15 +142,8 @@ describe("launchProjectSession", () => {
         },
       },
       {
-        action: "setup",
         projectRootPath: "/tmp/project",
-        provider: {
-          provider: "cursor",
-          label: "Cursor",
-          model: "composer",
-          modeId: "ask",
-          selection: "cursor/composer",
-        },
+        provider: sampleProvider,
       },
     );
 
@@ -166,15 +164,8 @@ describe("launchProjectSession", () => {
       fixture.api,
       { openAgent: () => undefined },
       {
-        action: "update",
         projectRootPath: "/tmp/project",
-        provider: {
-          provider: "cursor",
-          label: "Cursor",
-          model: "composer",
-          modeId: "ask",
-          selection: "cursor/composer",
-        },
+        provider: sampleProvider,
       },
     );
 

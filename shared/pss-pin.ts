@@ -1,3 +1,6 @@
+/** Plugin package version (keep in sync with package.json). */
+export const PLUGIN_VERSION = "1.0.0" as const;
+
 /** Official PSS Global Management Skill pin for this MVP (tag v1.0.0 tip). */
 export const PSS_RELEASE = "v1.0.0" as const;
 export const PSS_REPO_URL = "https://github.com/anmeo2204/project-skills-system.git";

@@ -1,52 +1,25 @@
-export const projectActions = ["scan", "setup", "verify", "update"] as const;
-export type ProjectAction = (typeof projectActions)[number];
+/** Single project-management session title and prompt (M3). */
+export const MANAGEMENT_SESSION_TITLE = "PSS — Manage Project Skills";
 
-export const projectActionTitles: Record<ProjectAction, string> = {
-  scan: "PSS — Scan Project",
-  setup: "PSS — Setup",
-  verify: "PSS — Verify",
-  update: "PSS — Update",
-};
+export const MANAGEMENT_ACTION = "manage" as const;
 
-/** Prompt bodies kept in sync with prompts/*.md (enforced by tests). */
-export const promptTemplates: Record<ProjectAction, string> = {
-  scan: `Follow PSS Core and the global management skill \`manage-project-skills\`.
+/**
+ * Unified management prompt — kept in sync with prompts/manage.md (enforced by tests).
+ * Initial work in the session is read-only until the user explicitly approves changes.
+ */
+export const managementPrompt = `Follow PSS Core contracts and the installed global management skill \`manage-project-skills\`. Discover and follow that Skill before recommending or changing Project Skills.
 
-Task: Scan Project (read-only).
+Task: Manage Project Skills (unified session).
 
 1. Confirm the project root for this session.
-2. Inspect technologies, existing AI configuration, and \`.agents/\` if present.
-3. Inventory Skills under \`.agents/skills/\` safely (frontmatter only unless deeper reading is needed).
-4. Recommend relevant Skills for confirmed gaps. Do not invent coverage.
-5. Do not modify any files. Do not commit or push.`,
-  setup: `Follow PSS Core and the global management skill \`manage-project-skills\`.
+2. Inspect the current project and technology stack (read-only).
+3. Determine the current PSS workspace state and inventory installed Skills under \`.agents/skills/\` safely (frontmatter only unless deeper reading is needed).
+4. Identify missing, outdated, unnecessary, customized, or conflicting Skills. When Skill provenance or revision cannot be established, report uncertainty — do not assume an update is safe.
+5. Present recommendations and available options in this same Session.
+6. Discuss and refine recommendations with the user.
+7. Wait for explicit approval before installing, updating, removing, or overwriting any Skills or other project files.
+8. Apply only approved changes. Preserve unrelated customizations.
+9. Verify the resulting project state after approved writes.
+10. Report results and remaining issues.
 
-Task: Setup PSS.
-
-1. Confirm the project root for this session.
-2. Inspect the current workspace and propose the PSS setup for this project.
-3. Recommend relevant Skills for confirmed gaps.
-4. Request explicit approval before creating or modifying existing project files.
-5. Apply only approved changes. Preserve unrelated customizations.
-6. Verify the result after approved writes.
-7. Do not commit or push unless the user explicitly asks.`,
-  verify: `Follow PSS Core and the global management skill \`manage-project-skills\`.
-
-Task: Verify PSS (read-only).
-
-1. Confirm the project root for this session.
-2. Check PSS structure, Skills, Rules, Knowledge, and relevant configuration.
-3. Report findings, risks, and recommended fixes with evidence.
-4. Do not modify any files. Do not claim runtime provider verification from static checks alone.
-5. Do not commit or push.`,
-  update: `Follow PSS Core and the global management skill \`manage-project-skills\`.
-
-Task: Update PSS.
-
-1. Confirm the project root for this session.
-2. Review existing PSS resources and identify necessary updates.
-3. Preserve project customizations. Prefer additive, reviewed changes.
-4. Request explicit approval before applying changes.
-5. Apply only approved changes, then verify them.
-6. Do not commit or push unless the user explicitly asks.`,
-};
+Initial scan and analysis must stay read-only. Do not automatically install, update, remove, or overwrite Skills before approval. Do not commit or push unless the user explicitly asks.`;

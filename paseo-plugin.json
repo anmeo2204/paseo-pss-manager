@@ -1,0 +1,8 @@
+{
+  "id": "paseo-pss-manager",
+  "name": "PSS Manager",
+  "description": "Install and maintain Project Skills System (PSS), and launch project scan/setup/verify/update sessions.",
+  "requirements": {
+    "paseo": ">=0.18.1"
+  }
+}

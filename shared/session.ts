@@ -1,0 +1,113 @@
+import type { ProjectAction } from "./prompts";
+import { projectActionTitles, promptTemplates } from "./prompts";
+import type { UsableProvider } from "./providers";
+
+export type SessionLaunchInput = {
+  action: ProjectAction;
+  projectRootPath: string;
+  provider: UsableProvider;
+};
+
+export type SessionLaunchResult =
+  | { ok: true; agentId: string; workspaceId: string | null; opened: boolean; message: string }
+  | { ok: false; message: string };
+
+export type SessionLauncherApi = {
+  workspaces: {
+    open: (cwd: string) => Promise<{
+      id: string;
+      directory: string | null;
+      agents: {
+        create: (options: {
+          config: { provider: string; modeId?: string };
+          title: string;
+          labels?: Record<string, string>;
+        }) => Promise<{
+          id: string;
+          workspaceId: string | null;
+          cwd: string | null;
+          current: () => { cwd?: string | null; provider?: string | null; currentModeId?: string | null } | null;
+          refresh: () => Promise<{ agent: { cwd?: string | null; provider?: string | null; currentModeId?: string | null } } | null>;
+          send: (text: string) => Promise<void>;
+          archive: () => Promise<unknown>;
+        }>;
+      };
+    }>;
+  };
+};
+
+export type SessionNavigation = {
+  openAgent?: (input: { agentId: string; focusHost?: boolean }) => void;
+} | undefined;
+
+type AgentHandle = Awaited<
+  ReturnType<Awaited<ReturnType<SessionLauncherApi["workspaces"]["open"]>>["agents"]["create"]>
+>;
+
+export async function launchProjectSession(
+  paseo: SessionLauncherApi,
+  navigation: SessionNavigation,
+  input: SessionLaunchInput,
+): Promise<SessionLaunchResult> {
+  const title = projectActionTitles[input.action];
+  const prompt = promptTemplates[input.action];
+  let handle: AgentHandle | undefined;
+
+  try {
+    const workspace = await paseo.workspaces.open(input.projectRootPath);
+    handle = await workspace.agents.create({
+      config: {
+        provider: input.provider.selection,
+        ...(input.provider.modeId ? { modeId: input.provider.modeId } : {}),
+      },
+      title,
+      labels: {
+        "paseo-pss-manager.action": input.action,
+        "paseo-pss-manager.project": input.projectRootPath,
+      },
+    });
+
+    const current = handle.current() ?? (await handle.refresh())?.agent ?? null;
+    if (
+      !current ||
+      current.cwd !== input.projectRootPath ||
+      current.provider !== input.provider.provider ||
+      (input.provider.modeId !== undefined && current.currentModeId !== input.provider.modeId)
+    ) {
+      await handle.archive().catch(() => undefined);
+      return {
+        ok: false,
+        message: "Session did not open in the selected project with the chosen provider/mode. No prompt was sent.",
+      };
+    }
+
+    await handle.send(prompt);
+
+    let opened = false;
+    if (typeof navigation?.openAgent === "function") {
+      navigation.openAgent({ agentId: handle.id, focusHost: true });
+      opened = true;
+    }
+
+    return {
+      ok: true,
+      agentId: handle.id,
+      workspaceId: handle.workspaceId,
+      opened,
+      message: opened
+        ? `${title} session started and opened.`
+        : `${title} session started. Open it from the agent list (navigation.openAgent unavailable).`,
+    };
+  } catch (error) {
+    if (handle) {
+      return {
+        ok: false,
+        message: `Session opened, but sending the prompt failed: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+    return {
+      ok: false,
+      message: `Could not create the session: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}

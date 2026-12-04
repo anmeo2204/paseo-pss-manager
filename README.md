@@ -12,12 +12,11 @@ One screen with seven actions:
 
 - **Verify** — read-only inventory + SHA-256 check of `~/.agents/skills/manage-project-skills/`
 - **Install** — confirmed install of the pinned Global Management Skill
-- **Update** — confirmed backup + replace with the pinned release
+- **Update** — sync a **known** Global revision to the pinned release after backup (blocks local/custom content; does **not** follow latest upstream)
 
 **Project PSS** (native Paseo agent sessions)
 
-- Project selector → `paseo.projects.list()`
-- Provider selector → ready providers from `paseo.providers.waitForReady({ cwd })`
+- Explicit Project + Provider selectors (no silent defaults)
 - **Scan / Setup / Verify / Update** → `workspaces.open(projectRoot)` → create agent → send prompt → `navigation.openAgent`
 
 ## Pin
@@ -29,7 +28,9 @@ One screen with seven actions:
 | Source | `https://github.com/anmeo2204/project-skills-system.git` |
 | Target | `~/.agents/skills/manage-project-skills/` |
 
-See `shared/pss-pin.ts` and `docs/reports/M1-implementation.md` for the contract and known ambiguities vs the earlier pilot pin.
+Global Update means: synchronize installed `manage-project-skills` to this pinned release. It is not “upgrade to latest upstream HEAD”.
+
+Known verifiable revisions (exact file hashes) are listed in `shared/pss-pin.ts`, including the earlier pilot install. See `docs/reports/M1.1-final-fix.md`.
 
 ## Development
 

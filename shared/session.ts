@@ -9,8 +9,23 @@ export type SessionLaunchInput = {
 };
 
 export type SessionLaunchResult =
-  | { ok: true; agentId: string; workspaceId: string | null; opened: boolean; message: string }
-  | { ok: false; message: string };
+  | {
+      ok: true;
+      agentId: string;
+      workspaceId: string | null;
+      created: true;
+      promptSent: true;
+      opened: boolean;
+      message: string;
+    }
+  | {
+      ok: false;
+      agentId?: string;
+      created?: boolean;
+      promptSent?: boolean;
+      opened?: boolean;
+      message: string;
+    };
 
 export type SessionLauncherApi = {
   workspaces: {
@@ -52,6 +67,8 @@ export async function launchProjectSession(
   const title = projectActionTitles[input.action];
   const prompt = promptTemplates[input.action];
   let handle: AgentHandle | undefined;
+  let created = false;
+  let promptSent = false;
 
   try {
     const workspace = await paseo.workspaces.open(input.projectRootPath);
@@ -66,6 +83,7 @@ export async function launchProjectSession(
         "paseo-pss-manager.project": input.projectRootPath,
       },
     });
+    created = true;
 
     const current = handle.current() ?? (await handle.refresh())?.agent ?? null;
     if (
@@ -77,36 +95,70 @@ export async function launchProjectSession(
       await handle.archive().catch(() => undefined);
       return {
         ok: false,
+        agentId: handle.id,
+        created: true,
+        promptSent: false,
         message: "Session did not open in the selected project with the chosen provider/mode. No prompt was sent.",
       };
     }
 
     await handle.send(prompt);
+    promptSent = true;
 
     let opened = false;
     if (typeof navigation?.openAgent === "function") {
-      navigation.openAgent({ agentId: handle.id, focusHost: true });
-      opened = true;
+      try {
+        navigation.openAgent({ agentId: handle.id, focusHost: true });
+        opened = true;
+      } catch (error) {
+        return {
+          ok: true,
+          agentId: handle.id,
+          workspaceId: handle.workspaceId,
+          created: true,
+          promptSent: true,
+          opened: false,
+          message: `${title} session started (agent ${handle.id}) and the prompt was sent, but opening the session UI failed (${error instanceof Error ? error.message : String(error)}). Open that existing agent from the Paseo agent list — do not start a duplicate session.`,
+        };
+      }
     }
 
     return {
       ok: true,
       agentId: handle.id,
       workspaceId: handle.workspaceId,
+      created: true,
+      promptSent: true,
       opened,
       message: opened
         ? `${title} session started and opened.`
-        : `${title} session started. Open it from the agent list (navigation.openAgent unavailable).`,
+        : `${title} session started (agent ${handle.id}) and the prompt was sent. Open that existing agent from the Paseo agent list — do not start a duplicate session.`,
     };
   } catch (error) {
-    if (handle) {
+    if (promptSent && handle) {
+      return {
+        ok: true,
+        agentId: handle.id,
+        workspaceId: handle.workspaceId,
+        created: true,
+        promptSent: true,
+        opened: false,
+        message: `${title} session started (agent ${handle.id}) and the prompt was sent, but a later step failed (${error instanceof Error ? error.message : String(error)}). Open that existing agent from the Paseo agent list — do not start a duplicate session.`,
+      };
+    }
+    if (created && handle) {
       return {
         ok: false,
-        message: `Session opened, but sending the prompt failed: ${error instanceof Error ? error.message : String(error)}`,
+        agentId: handle.id,
+        created: true,
+        promptSent: false,
+        message: `Session created (agent ${handle.id}), but sending the prompt failed: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
     return {
       ok: false,
+      created: false,
+      promptSent: false,
       message: `Could not create the session: ${error instanceof Error ? error.message : String(error)}`,
     };
   }

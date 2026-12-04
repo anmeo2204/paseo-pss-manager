@@ -28,6 +28,8 @@ export const globalStatusSchema = z.discriminatedUnion("status", [
     pin: pinSchema,
     targetPath: z.string(),
     matchesPin: z.boolean(),
+    matchedKnownRevision: z.string().nullable(),
+    updateEligible: z.boolean(),
     files: z.array(fileCheckSchema),
     message: z.string(),
     localEditsDetected: z.boolean(),
@@ -61,6 +63,8 @@ const mutationResultSchema = z.discriminatedUnion("ok", [
     ok: z.literal(false),
     action: z.enum(["install", "update", "verify"]),
     status: globalStatusSchema.nullable(),
+    backupPath: z.string().nullable().optional(),
+    restored: z.boolean().optional(),
     message: z.string(),
   }),
 ]);

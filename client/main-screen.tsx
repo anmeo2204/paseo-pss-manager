@@ -33,15 +33,17 @@ const actionLabels: Record<ProjectAction, string> = {
   update: "Update PSS",
 };
 
+const unsetValue = "";
+
 function statusSummary(status: GlobalStatus | undefined, pending: boolean, error: boolean): string {
   if (pending) return "Checking Global Management Skill…";
   if (error) return "Could not read Global status from this host.";
   if (!status) return "No status yet.";
   if (status.status === "missing") return "Not installed.";
   if (status.status === "installed") {
-    return status.matchesPin
-      ? `Installed · ${status.pin.release} · ${status.pin.commit.slice(0, 12)}`
-      : `Installed · differs from ${status.pin.release} pin`;
+    if (status.matchesPin) return `Installed · pinned ${status.pin.release} · ${status.pin.commit.slice(0, 12)}`;
+    if (status.updateEligible) return `Installed · known revision · sync to ${status.pin.release} available`;
+    return "Installed · local/custom content (Update blocked)";
   }
   if (status.status === "conflict") return "Conflict at install target.";
   return status.message;
@@ -70,16 +72,16 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
     retry: false,
   });
 
-  const [projectId, setProjectId] = useState<string>("");
-  const [providerKey, setProviderKey] = useState<string>("");
+  const [projectId, setProjectId] = useState<string>(unsetValue);
+  const [providerKey, setProviderKey] = useState<string>(unsetValue);
   const [confirm, setConfirm] = useState<ConfirmKind>(null);
   const [globalBusy, setGlobalBusy] = useState(false);
   const [projectBusy, setProjectBusy] = useState<ProjectAction | null>(null);
   const [lastMessage, setLastMessage] = useState("");
 
   const selectedProject = useMemo(() => {
-    const projects = projectsQuery.data ?? [];
-    return projects.find((project) => project.projectId === projectId) ?? projects[0] ?? null;
+    if (!projectId) return null;
+    return (projectsQuery.data ?? []).find((project) => project.projectId === projectId) ?? null;
   }, [projectsQuery.data, projectId]);
 
   const providersQuery = useQuery({
@@ -96,8 +98,9 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   });
 
   const providers = providersQuery.data ?? [];
-  const selectedProvider: UsableProvider | null =
-    providers.find((entry) => entry.selection === providerKey) ?? providers[0] ?? null;
+  const selectedProvider: UsableProvider | null = providerKey
+    ? (providers.find((entry) => entry.selection === providerKey) ?? null)
+    : null;
 
   async function runVerify() {
     if (globalBusy) return;
@@ -142,11 +145,11 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   async function runProjectAction(action: ProjectAction) {
     if (projectBusy) return;
     if (!selectedProject) {
-      toast.error("Choose a project first.");
+      toast.error("Select a project explicitly before running an action.");
       return;
     }
     if (!selectedProvider) {
-      toast.error("No usable provider is ready for this project.");
+      toast.error("Select a provider explicitly before running an action.");
       return;
     }
     setProjectBusy(action);
@@ -158,7 +161,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
         provider: selectedProvider,
       });
       setLastMessage(result.message);
-      if (result.ok) toast.show(result.message, { variant: "success" });
+      if (result.ok) toast.show(result.message, { variant: result.opened ? "success" : "warning" });
       else toast.error(result.message);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -169,18 +172,30 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
     }
   }
 
-  const projectOptions = (projectsQuery.data ?? []).map((project) => ({
-    value: project.projectId,
-    label: project.projectCustomName || project.projectDisplayName,
-  }));
+  const projectOptions = [
+    { value: unsetValue, label: "Select a project…" },
+    ...(projectsQuery.data ?? []).map((project) => ({
+      value: project.projectId,
+      label: project.projectCustomName || project.projectDisplayName,
+    })),
+  ];
 
-  const providerOptions = providers.map((provider) => ({
-    value: provider.selection,
-    label: `${provider.label} · ${provider.model}`,
-  }));
+  const providerOptions = [
+    { value: unsetValue, label: "Select a provider…" },
+    ...providers.map((provider) => ({
+      value: provider.selection,
+      label: `${provider.label} · ${provider.model}`,
+    })),
+  ];
 
   const status = statusQuery.data;
   const busy = globalBusy || projectBusy !== null;
+  const updateDisabled =
+    busy ||
+    status?.status !== "installed" ||
+    status.matchesPin ||
+    status.localEditsDetected ||
+    !status.updateEligible;
 
   return (
     <ScrollView
@@ -192,7 +207,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           PSS Manager
         </Text>
         <Text style={{ color: theme.colors.foregroundMuted }}>
-          Global Management Skill and project sessions for PSS {status?.pin.release ?? "v1.0.0"}.
+          Global Management Skill syncs to pinned PSS {status?.pin.release ?? "v1.0.0"}, not latest upstream.
         </Text>
       </View>
 
@@ -203,7 +218,10 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
             hint={statusSummary(status, statusQuery.isPending, statusQuery.isError)}
           />
           {status?.status === "installed" && (
-            <SettingsRow label="Pin" hint={`${status.pin.release} · ${status.pin.commit.slice(0, 12)}`} />
+            <SettingsRow
+              label="Pin"
+              hint={`${status.pin.release} · ${status.pin.commit.slice(0, 12)}${status.matchedKnownRevision ? ` · matched ${status.matchedKnownRevision}` : ""}`}
+            />
           )}
           {status && status.status !== "missing" && <SettingsRow label="Notes" hint={status.message} />}
           <SettingsAction
@@ -222,9 +240,9 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           />
           <SettingsAction
             label="Update"
-            hint="Replace the Global skill with the pinned release after backup. Refuses inventory conflicts."
+            hint="Sync a known PSS Global revision to the pinned release after backup. Blocks local/custom content."
             actionLabel="Update…"
-            disabled={busy || status?.status === "missing"}
+            disabled={updateDisabled}
             onPress={() => setConfirm("update")}
           />
         </SettingsCard>
@@ -236,18 +254,18 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {projectsQuery.isError && (
             <SettingsRow label="Projects" hint="Could not list Paseo projects on this host." />
           )}
-          {!projectsQuery.isPending && !projectsQuery.isError && projectOptions.length === 0 && (
+          {!projectsQuery.isPending && !projectsQuery.isError && (projectsQuery.data?.length ?? 0) === 0 && (
             <SettingsRow label="Projects" hint="No projects registered on this host." />
           )}
-          {projectOptions.length > 0 && (
+          {(projectsQuery.data?.length ?? 0) > 0 && (
             <SettingsSelect
               label="Project"
-              hint={selectedProject?.projectRootPath ?? "Select a project root"}
-              value={selectedProject?.projectId ?? projectOptions[0]!.value}
+              hint={selectedProject?.projectRootPath ?? "Choose a project explicitly"}
+              value={projectId}
               options={projectOptions}
               onValueChange={(value) => {
                 setProjectId(value);
-                setProviderKey("");
+                setProviderKey(unsetValue);
               }}
               disabled={busy}
             />
@@ -259,18 +277,20 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {selectedProject && providersQuery.isError && (
             <SettingsRow label="Provider" hint="Could not list providers for this project." />
           )}
-          {selectedProject && !providersQuery.isPending && !providersQuery.isError && providerOptions.length === 0 && (
+          {selectedProject && !providersQuery.isPending && !providersQuery.isError && providers.length === 0 && (
             <SettingsRow label="Provider" hint="No enabled ready provider with a model." />
           )}
-          {providerOptions.length > 0 && (
+          {selectedProject && providers.length > 0 && (
             <SettingsSelect
               label="Provider"
               hint={
-                selectedProvider?.modeId
-                  ? `Default model/mode: ${selectedProvider.selection} · ${selectedProvider.modeId}`
-                  : `Default model: ${selectedProvider?.selection ?? ""}`
+                selectedProvider
+                  ? selectedProvider.modeId
+                    ? `Default model/mode: ${selectedProvider.selection} · ${selectedProvider.modeId}`
+                    : `Default model: ${selectedProvider.selection}`
+                  : "Choose a provider explicitly"
               }
-              value={selectedProvider?.selection ?? providerOptions[0]!.value}
+              value={providerKey}
               options={providerOptions}
               onValueChange={setProviderKey}
               disabled={busy}
@@ -312,7 +332,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
             <Text style={{ color: theme.colors.foreground }}>
               {confirm === "install"
                 ? "This installs the pinned manage-project-skills files into ~/.agents/skills/. Existing targets are never overwritten."
-                : "This backs up the current Global skill outside discovery paths, then replaces it with the pinned release. Local edits block the update."}
+                : "This backs up the current known Global skill revision, then syncs it to the pinned PSS v1.0.0 release (not latest upstream). Local/custom content is blocked."}
             </Text>
             <Text style={{ color: theme.colors.foregroundMuted }}>
               Pin: {status?.pin.release ?? "v1.0.0"} @ {(status?.pin.commit ?? "b5b0c7013783a7528e2e1749dad4317da9c68e59").slice(0, 12)}

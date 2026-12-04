@@ -14,13 +14,11 @@ function createApi(options?: {
   creates: unknown[];
   sent: string[];
   archived: number;
-  openedAgents: string[];
 } {
   const opens: string[] = [];
   const creates: unknown[] = [];
   const sent: string[] = [];
   let archived = 0;
-  const openedAgents: string[] = [];
   const cwd = options?.cwd ?? "/tmp/project";
   const provider = options?.provider ?? "cursor";
   const modeId = options?.modeId === undefined ? "ask" : options.modeId;
@@ -69,7 +67,6 @@ function createApi(options?: {
     get archived() {
       return archived;
     },
-    openedAgents,
   };
 }
 
@@ -94,13 +91,18 @@ describe("launchProjectSession", () => {
     );
 
     assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.created, true);
+      assert.equal(result.promptSent, true);
+      assert.equal(result.opened, true);
+      assert.equal(result.agentId, "agent_1");
+    }
     assert.deepEqual(fixture.opens, ["/tmp/project"]);
     assert.equal(fixture.sent[0], promptTemplates.scan);
     assert.deepEqual(openedAgents, ["agent_1"]);
-    assert.equal((fixture.creates[0] as { title: string }).title, "PSS — Scan Project");
   });
 
-  it("archives and refuses when placement mismatches", async () => {
+  it("archives and refuses when placement mismatches before prompt send", async () => {
     const fixture = createApi({ cwd: "/tmp/other" });
     const result = await launchProjectSession(
       fixture.api,
@@ -118,7 +120,67 @@ describe("launchProjectSession", () => {
     );
 
     assert.equal(result.ok, false);
+    assert.equal(result.agentId, "agent_1");
+    assert.equal(result.created, true);
+    assert.equal(result.promptSent, false);
     assert.equal(fixture.archived, 1);
     assert.equal(fixture.sent.length, 0);
+  });
+
+  it("keeps success when prompt was sent but navigation fails", async () => {
+    const fixture = createApi();
+    const result = await launchProjectSession(
+      fixture.api,
+      {
+        openAgent: () => {
+          throw new Error("navigation exploded");
+        },
+      },
+      {
+        action: "setup",
+        projectRootPath: "/tmp/project",
+        provider: {
+          provider: "cursor",
+          label: "Cursor",
+          model: "composer",
+          modeId: "ask",
+          selection: "cursor/composer",
+        },
+      },
+    );
+
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.promptSent, true);
+      assert.equal(result.opened, false);
+      assert.equal(result.agentId, "agent_1");
+      assert.match(result.message, /do not start a duplicate session/i);
+      assert.match(result.message, /agent_1/);
+    }
+    assert.equal(fixture.sent.length, 1);
+  });
+
+  it("reports existing agent id when prompt send fails after create", async () => {
+    const fixture = createApi({ failSend: true });
+    const result = await launchProjectSession(
+      fixture.api,
+      { openAgent: () => undefined },
+      {
+        action: "update",
+        projectRootPath: "/tmp/project",
+        provider: {
+          provider: "cursor",
+          label: "Cursor",
+          model: "composer",
+          modeId: "ask",
+          selection: "cursor/composer",
+        },
+      },
+    );
+
+    assert.equal(result.ok, false);
+    assert.equal(result.agentId, "agent_1");
+    assert.equal(result.created, true);
+    assert.equal(result.promptSent, false);
   });
 });

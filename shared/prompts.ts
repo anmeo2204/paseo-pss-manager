@@ -1,7 +1,11 @@
-/** Single project-management session title and prompt (M3). */
-export const MANAGEMENT_SESSION_TITLE = "PSS — Manage Project Skills";
+/** Project session actions launched from the plugin UI. */
+export const projectActions = ["manage", "verify-project-skills"] as const;
+export type ProjectAction = (typeof projectActions)[number];
 
-export const MANAGEMENT_ACTION = "manage" as const;
+export const projectActionTitles: Record<ProjectAction, string> = {
+  manage: "PSS — Manage Project Skills",
+  "verify-project-skills": "PSS — Verify Project Skills",
+};
 
 /**
  * Unified management prompt — kept in sync with prompts/manage.md (enforced by tests).
@@ -23,3 +27,41 @@ Task: Manage Project Skills (unified session).
 10. Report results and remaining issues.
 
 Initial scan and analysis must stay read-only. Do not automatically install, update, remove, or overwrite Skills before approval. Do not commit or push unless the user explicitly asks.`;
+
+/**
+ * Read-only project verification prompt — kept in sync with prompts/verify-project-skills.md.
+ * This is Agent Runtime verification, not Global static checksum Verify.
+ */
+export const verifyProjectSkillsPrompt = `Follow PSS Core contracts. Prefer the installed global management skill \`manage-project-skills\` when available, but this session is verification-only.
+
+Task: Verify Project Skills (read-only Agent Runtime verification).
+
+Produce a structured report. For each check below use exactly one of: PASS, PARTIAL, FAIL, UNVERIFIED, NOT APPLICABLE. Include brief evidence.
+
+Checks:
+1. Project workspace validity — is this a usable project root for PSS (e.g. expected layout / AGENTS.md / \`.agents\` contract as applicable)?
+2. Global Management Skill availability — is \`manage-project-skills\` available to this agent (global and/or project scope)? Do not treat Global static checksum results from outside this session as proof.
+3. Project Skill inventory — list Skills under \`.agents/skills/\` (frontmatter/metadata). Zero Project Skills is a valid inventory result; do **not** classify an empty inventory as native discovery failure by itself.
+4. Native discovery — did the agent/runtime expose Skills through its native catalog/discovery mechanism without being handed explicit filesystem paths? If you only learned about Skills by opening paths you chose or were given, mark native discovery UNVERIFIED or FAIL as appropriate — never claim PASS from explicit file reads alone.
+5. Skill selection — was a Skill selected automatically by the runtime for this task, or only after explicit user/path instruction? Explicit reading is not proof of automatic selection.
+6. Skill loading — could the entry Skill body be loaded when required?
+7. Reference loading — could progressive references (for example capability-assessment / discovery-review) be loaded when required?
+8. Rules and Knowledge accessibility — can project Rules/Knowledge under \`.agents/\` be reached as applicable?
+9. Functional execution evidence — is there evidence the loaded Skill guidance can be followed for a read-only verification task? Do not invent coverage.
+
+Rules for this session:
+- Do not create, install, update, remove, or overwrite Skills or other project files.
+- Do not commit or push.
+- Do not modify the Global Management Skill.
+- Distinguish clearly: Global static Verify (checksum/inventory outside agents) ≠ this Project Agent Runtime verification.
+- Prefer UNVERIFIED over speculative PASS when evidence is incomplete.`;
+
+export const promptTemplates: Record<ProjectAction, string> = {
+  manage: managementPrompt,
+  "verify-project-skills": verifyProjectSkillsPrompt,
+};
+
+/** @deprecated Use projectActionTitles.manage — kept for older imports during transition. */
+export const MANAGEMENT_SESSION_TITLE = projectActionTitles.manage;
+/** @deprecated Use "manage" ProjectAction. */
+export const MANAGEMENT_ACTION = "manage" as const;

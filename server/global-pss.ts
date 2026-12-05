@@ -13,6 +13,7 @@ import {
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import {
+  allowedGlobalRelativePaths,
   matchKnownRevision,
   PSS_COMMIT,
   PSS_GLOBAL_FILES,
@@ -111,7 +112,11 @@ async function defaultMaterializePinnedSkill(
     }
   }
 
-  const inventory = await inspectTree(staged, deps.pinFiles);
+  const inventory = await inspectTree(
+    staged,
+    new Set(deps.pinFiles.map((file) => file.relativePath)),
+    { requireAllAllowedFiles: true },
+  );
   if (inventory.details.length > 0) {
     throw new Error(`Staged inventory conflict: ${inventory.details.join("; ")}`);
   }
@@ -176,14 +181,20 @@ async function collectParentConflicts(layout: GlobalLayout): Promise<string[]> {
   return details;
 }
 
-/** Expected layout: only the pin files as regular files, with intermediate dirs as real directories. */
+/**
+ * Inventory a skill tree.
+ * - `allowedFiles`: paths that may appear as regular files (pin ∪ known revisions for status).
+ * - `requireAllAllowedFiles`: when true (staging/pin materialize), missing allowed files are conflicts.
+ *   When false (status), an older known revision with fewer files than the pin is not a conflict.
+ */
 async function inspectTree(
   root: string,
-  pinFiles: readonly PinFile[],
+  allowedFiles: ReadonlySet<string>,
+  options: { requireAllAllowedFiles: boolean },
 ): Promise<{ details: string[]; actualHashes: Map<string, string> }> {
   const details: string[] = [];
   const actualHashes = new Map<string, string>();
-  const expectedFiles = new Set(pinFiles.map((file) => file.relativePath));
+  const expectedFiles = allowedFiles;
   const expectedDirs = new Set<string>();
   for (const file of expectedFiles) {
     const parts = file.split("/");
@@ -225,8 +236,10 @@ async function inspectTree(
   }
 
   await walk(root, "");
-  for (const expected of expectedFiles) {
-    if (!actualHashes.has(expected)) details.push(`missing:${expected}`);
+  if (options.requireAllAllowedFiles) {
+    for (const expected of expectedFiles) {
+      if (!actualHashes.has(expected)) details.push(`missing:${expected}`);
+    }
   }
   return { details: details.sort(), actualHashes };
 }
@@ -285,7 +298,8 @@ export async function readGlobalStatus(deps: GlobalDeps): Promise<GlobalStatus> 
     };
   }
 
-  const inventory = await inspectTree(targetPath, deps.pinFiles);
+  const allowed = allowedGlobalRelativePaths(deps.pinFiles, deps.knownRevisions);
+  const inventory = await inspectTree(targetPath, allowed, { requireAllAllowedFiles: false });
   if (inventory.details.length > 0) {
     return {
       status: "conflict",
@@ -297,7 +311,8 @@ export async function readGlobalStatus(deps: GlobalDeps): Promise<GlobalStatus> 
   }
 
   const files = await fileChecks(inventory.actualHashes, deps.pinFiles);
-  const matchesPin = files.every((file) => file.matches);
+  const matchesPin =
+    inventory.actualHashes.size === deps.pinFiles.length && files.every((file) => file.matches);
   const known = matchKnownRevision(inventory.actualHashes, deps.knownRevisions);
   const localEditsDetected = !matchesPin && !known;
   const updateEligible = Boolean(known && !matchesPin);

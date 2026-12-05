@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { resolveUsableProviders, type UsableProvider } from "../shared/providers";
+import type { ProjectAction } from "../shared/prompts";
 import { PLUGIN_VERSION, PSS_COMMIT, PSS_RELEASE } from "../shared/pss-pin";
 import {
   globalInstallRpc,
@@ -45,13 +46,13 @@ function statusSummary(status: GlobalStatus | undefined, pending: boolean, error
 function globalGuidance(status: GlobalStatus | undefined): string | null {
   if (!status) return null;
   if (status.status === "missing") {
-    return "Install places the pinned Global Management Skill into ~/.agents/skills/. It does not install Project Skills.";
+    return "Global Management Skill is missing. Install places the pinned Skill into ~/.agents/skills/. This is static host install — not Project Agent Runtime verification.";
   }
   if (status.status === "installed" && status.matchesPin) {
-    return "Verify checks Global Skill inventory and checksums against the supported pin. It is not provider runtime discovery.";
+    return "Global Verify checks inventory and SHA-256 against the supported pin. It is not provider runtime discovery or Project Skills verification.";
   }
   if (status.status === "installed" && status.updateEligible) {
-    return "Update synchronizes the Global Management Skill to the supported pinned revision after backup. It does not follow latest upstream.";
+    return "Update synchronizes a known Global revision (including v1.0.0 two-file installs) to the pinned three-file release after backup. It does not follow latest upstream.";
   }
   if (status.status === "installed" && status.localEditsDetected) {
     return "Installed content does not match a known revision. Do not overwrite blindly — back up, compare hashes, and resolve custom changes manually before any sync.";
@@ -92,7 +93,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   const [providerKey, setProviderKey] = useState<string>(unsetValue);
   const [confirm, setConfirm] = useState<ConfirmKind>(null);
   const [globalBusy, setGlobalBusy] = useState(false);
-  const [projectBusy, setProjectBusy] = useState(false);
+  const [projectBusy, setProjectBusy] = useState<ProjectAction | null>(null);
   const [lastMessage, setLastMessage] = useState("");
 
   const selectedProject = useMemo(() => {
@@ -158,20 +159,27 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
     }
   }
 
-  async function runManageProjectSkills() {
+  async function runProjectAction(action: ProjectAction) {
     if (projectBusy) return;
     if (!selectedProject) {
-      toast.error("Select a project explicitly before managing skills.");
+      toast.error("Select a project explicitly before running a project action.");
       return;
     }
     if (!selectedProvider) {
-      toast.error("Select a provider explicitly before managing skills.");
+      toast.error("Select a provider explicitly before running a project action.");
       return;
     }
-    setProjectBusy(true);
+    const status = statusQuery.data;
+    if (status?.status === "missing" || status?.status === "conflict" || status?.status === "error") {
+      toast.show("Global Management Skill is missing or unavailable. Project sessions can still start; report Global availability in the agent output.", {
+        variant: "warning",
+      });
+    }
+    setProjectBusy(action);
     setLastMessage("");
     try {
       const result = await launchProjectSession(paseo, navigation, {
+        action,
         projectRootPath: selectedProject.projectRootPath,
         provider: selectedProvider,
       });
@@ -183,7 +191,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
       setLastMessage(message);
       toast.error(message);
     } finally {
-      setProjectBusy(false);
+      setProjectBusy(null);
     }
   }
 
@@ -204,7 +212,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   ];
 
   const status = statusQuery.data;
-  const busy = globalBusy || projectBusy;
+  const busy = globalBusy || projectBusy !== null;
   const guidance = globalGuidance(status);
   const showInstall = status?.status === "missing";
   const showVerify = status?.status === "installed" && status.matchesPin;
@@ -213,6 +221,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
   const showWarning =
     status?.status === "conflict" ||
     status?.status === "error" ||
+    status?.status === "missing" ||
     (status?.status === "installed" && status.localEditsDetected);
 
   const installedRevisionHint =
@@ -236,7 +245,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           PSS Manager
         </Text>
         <Text style={{ color: theme.colors.foregroundMuted }}>
-          Lightweight entry point for PSS management. One Manage Project Skills session per launch.
+          Project Agent Sessions for manage/verify. Global controls are static host checks — not the same as runtime verification.
         </Text>
       </View>
 
@@ -291,18 +300,25 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
 
           <SettingsAction
             label="Manage Project Skills"
-            hint="Opens one new Agent Session with a unified management prompt. Initial analysis is read-only; changes need explicit approval."
-            actionLabel={projectBusy ? "Starting…" : "Manage"}
+            hint="Opens one new Agent Session. Initial analysis is read-only; Skill changes need explicit approval."
+            actionLabel={projectBusy === "manage" ? "Starting…" : "Manage"}
             disabled={busy || !selectedProject || !selectedProvider}
-            onPress={() => void runManageProjectSkills()}
+            onPress={() => void runProjectAction("manage")}
+          />
+          <SettingsAction
+            label="Verify Project Skills"
+            hint="Opens one new read-only Agent Session for runtime verification (PASS/PARTIAL/FAIL/UNVERIFIED/NOT APPLICABLE). Not Global checksum Verify."
+            actionLabel={projectBusy === "verify-project-skills" ? "Starting…" : "Verify"}
+            disabled={busy || !selectedProject || !selectedProvider}
+            onPress={() => void runProjectAction("verify-project-skills")}
           />
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="Global PSS Management">
+      <SettingsSection title="Global Management Skill">
         <SettingsCard>
           <SettingsRow
-            label="Installation"
+            label="Static status"
             hint={statusSummary(status, statusQuery.isPending, statusQuery.isError)}
           />
           {guidance ? <SettingsRow label="About this action" hint={guidance} /> : null}
@@ -310,18 +326,20 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
             <SettingsRow
               label="Warning"
               hint={
-                status?.status === "conflict"
-                  ? status.message
-                  : status?.status === "error"
+                status?.status === "missing"
+                  ? "Global Management Skill is not installed. Project Verify can still run and must report Global availability accurately."
+                  : status?.status === "conflict"
                     ? status.message
-                    : "Unknown or customized Global content detected. Prefer Verify/manual review; Update stays blocked."
+                    : status?.status === "error"
+                      ? status.message
+                      : "Unknown or customized Global content detected. Prefer Verify/manual review; Update stays blocked."
               }
             />
           ) : null}
           {showInstall ? (
             <SettingsAction
               label="Install"
-              hint="Install the pinned Global Management Skill only."
+              hint="Install the pinned Global Management Skill only (three-file v1.0.1 package)."
               actionLabel="Install…"
               disabled={busy}
               onPress={() => setConfirm("install")}
@@ -330,7 +348,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {showVerify ? (
             <SettingsAction
               label="Verify"
-              hint="Read-only inventory and checksum check."
+              hint="Read-only Global inventory and checksum check (static). Not Project Agent Runtime verification."
               actionLabel={globalBusy ? "Working…" : "Verify"}
               disabled={busy}
               onPress={() => void runVerify()}
@@ -339,7 +357,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {showUpdate ? (
             <SettingsAction
               label="Update"
-              hint="Sync a known Global revision to the supported pin after backup."
+              hint="Sync a known Global revision to pinned v1.0.1 after backup. Confirmation required."
               actionLabel="Update…"
               disabled={busy}
               onPress={() => setConfirm("update")}
@@ -379,8 +397,8 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           <View style={{ gap: 12 }}>
             <Text style={{ color: theme.colors.foreground }}>
               {confirm === "install"
-                ? "This installs the pinned manage-project-skills files into ~/.agents/skills/. Existing targets are never overwritten. Project Skills are not installed by this action."
-                : "This backs up the current known Global skill revision, then syncs it to the pinned PSS release (not latest upstream). Local/custom content is blocked."}
+                ? "This installs the pinned manage-project-skills files (v1.0.1, three files) into ~/.agents/skills/. Existing targets are never overwritten. Project Skills are not installed by this action."
+                : "This backs up the current known Global skill revision, then syncs it to pinned PSS v1.0.1 (three-file package, not latest upstream). Local/custom content is blocked."}
             </Text>
             <Text style={{ color: theme.colors.foregroundMuted }}>
               Pin: {status?.pin.release ?? PSS_RELEASE} @ {(status?.pin.commit ?? PSS_COMMIT).slice(0, 12)}

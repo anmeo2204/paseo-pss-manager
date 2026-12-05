@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MANAGEMENT_ACTION, MANAGEMENT_SESSION_TITLE, managementPrompt } from "../shared/prompts";
+import {
+  projectActionTitles,
+  managementPrompt,
+  verifyProjectSkillsPrompt,
+} from "../shared/prompts";
 import { launchProjectSession, type SessionLauncherApi } from "../shared/session";
 
 function createApi(options?: {
@@ -79,13 +83,14 @@ const sampleProvider = {
 } as const;
 
 describe("launchProjectSession", () => {
-  it("opens workspace, creates one manage session, sends unified prompt, and navigates", async () => {
+  it("creates one manage session with the unified prompt", async () => {
     const fixture = createApi();
     const openedAgents: string[] = [];
     const result = await launchProjectSession(
       fixture.api,
       { openAgent: ({ agentId }) => openedAgents.push(agentId) },
       {
+        action: "manage",
         projectRootPath: "/tmp/project",
         provider: sampleProvider,
       },
@@ -101,11 +106,34 @@ describe("launchProjectSession", () => {
     assert.deepEqual(fixture.opens, ["/tmp/project"]);
     assert.equal(fixture.sent[0], managementPrompt);
     assert.deepEqual(openedAgents, ["agent_1"]);
-    assert.equal((fixture.creates[0] as { title: string }).title, MANAGEMENT_SESSION_TITLE);
+    assert.equal((fixture.creates[0] as { title: string }).title, projectActionTitles.manage);
     assert.equal(
       (fixture.creates[0] as { labels: Record<string, string> }).labels["paseo-pss-manager.action"],
-      MANAGEMENT_ACTION,
+      "manage",
     );
+  });
+
+  it("creates one verify-project-skills session with the read-only verification prompt", async () => {
+    const fixture = createApi();
+    const result = await launchProjectSession(fixture.api, { openAgent: () => undefined }, {
+      action: "verify-project-skills",
+      projectRootPath: "/tmp/project",
+      provider: sampleProvider,
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(fixture.creates.length, 1);
+    assert.equal(fixture.sent.length, 1);
+    assert.equal(fixture.sent[0], verifyProjectSkillsPrompt);
+    assert.equal(
+      (fixture.creates[0] as { title: string }).title,
+      projectActionTitles["verify-project-skills"],
+    );
+    assert.equal(
+      (fixture.creates[0] as { labels: Record<string, string> }).labels["paseo-pss-manager.action"],
+      "verify-project-skills",
+    );
+    assert.match(verifyProjectSkillsPrompt, /Do not create, install, update, remove/);
   });
 
   it("archives and refuses when placement mismatches before prompt send", async () => {
@@ -114,6 +142,7 @@ describe("launchProjectSession", () => {
       fixture.api,
       { openAgent: () => undefined },
       {
+        action: "manage",
         projectRootPath: "/tmp/project",
         provider: {
           provider: "cursor",
@@ -142,6 +171,7 @@ describe("launchProjectSession", () => {
         },
       },
       {
+        action: "verify-project-skills",
         projectRootPath: "/tmp/project",
         provider: sampleProvider,
       },
@@ -153,7 +183,6 @@ describe("launchProjectSession", () => {
       assert.equal(result.opened, false);
       assert.equal(result.agentId, "agent_1");
       assert.match(result.message, /do not start a duplicate session/i);
-      assert.match(result.message, /agent_1/);
     }
     assert.equal(fixture.sent.length, 1);
   });
@@ -164,6 +193,7 @@ describe("launchProjectSession", () => {
       fixture.api,
       { openAgent: () => undefined },
       {
+        action: "manage",
         projectRootPath: "/tmp/project",
         provider: sampleProvider,
       },

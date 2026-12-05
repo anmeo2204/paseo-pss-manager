@@ -287,6 +287,65 @@ describe("global PSS contracts", () => {
     }
   });
 
+  it("treats exact two-file known revision as update-eligible for three-file pin", async () => {
+    resetGlobalMutationLockForTests();
+    const { layout, root } = await makeLayout();
+    const twoFiles = {
+      "SKILL.md": "# v100 skill\n",
+      "references/discovery-review.md": "# v100 discovery\n",
+    };
+    const threeFiles = {
+      ...twoFiles,
+      "references/capability-assessment.md": "# v101 capability\n",
+    };
+    const twoPin = testPin(twoFiles);
+    const threePin = testPin(threeFiles);
+    try {
+      const installDeps = fixtureDeps(layout, twoFiles, twoPin);
+      assert.equal((await installGlobal(installDeps, true)).ok, true);
+
+      const knownV100: KnownRevision = {
+        id: "v1.0.0-fixture",
+        commit: "b".repeat(40),
+        label: "Fixture v1.0.0",
+        files: twoPin,
+      };
+      const migratedDeps = {
+        ...installDeps,
+        pinFiles: threePin,
+        knownRevisions: revisionsFor(threePin, [knownV100]),
+        materializePinnedSkill: (workRoot: string) => materialize(workRoot, threeFiles),
+      };
+
+      const status = await readGlobalStatus(migratedDeps);
+      assert.equal(status.status, "installed");
+      if (status.status === "installed") {
+        assert.equal(status.matchesPin, false);
+        assert.equal(status.updateEligible, true);
+        assert.equal(status.matchedKnownRevision, "v1.0.0-fixture");
+        assert.equal(status.localEditsDetected, false);
+      }
+
+      const updated = await updateGlobal(migratedDeps, true);
+      assert.equal(updated.ok, true);
+      assert.ok(updated.backupPath);
+      if (updated.status?.status === "installed") {
+        assert.equal(updated.status.matchesPin, true);
+        assert.equal(updated.status.updateEligible, false);
+      }
+      assert.equal(await readFile(join(layout.targetDir, "references", "capability-assessment.md"), "utf8"), threeFiles["references/capability-assessment.md"]);
+
+      const again = await updateGlobal(migratedDeps, true);
+      assert.equal(again.ok, true);
+      assert.match(again.message, /Already at pinned/i);
+
+      const verify = await verifyGlobal(migratedDeps);
+      assert.equal(verify.ok, true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects concurrent Global mutations", async () => {
     resetGlobalMutationLockForTests();
     const { layout, root } = await makeLayout();

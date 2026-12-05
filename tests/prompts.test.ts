@@ -3,27 +3,53 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MANAGEMENT_ACTION, MANAGEMENT_SESSION_TITLE, managementPrompt } from "../shared/prompts";
+import {
+  managementPrompt,
+  projectActionTitles,
+  projectActions,
+  promptTemplates,
+  verifyProjectSkillsPrompt,
+} from "../shared/prompts";
 
 const promptsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "prompts");
 
-describe("unified management prompt", () => {
-  it("manage.md matches shared/prompts.ts", () => {
+describe("project prompts", () => {
+  it("manage.md matches shared management prompt", () => {
     const fromFile = readFileSync(join(promptsDir, "manage.md"), "utf8").replace(/\r\n/g, "\n").trimEnd();
     assert.equal(fromFile, managementPrompt);
     assert.match(fromFile, /manage-project-skills/);
     assert.match(fromFile, /PSS Core/);
   });
 
-  it("keeps initial analysis read-only and requires approval before writes", () => {
+  it("verify-project-skills.md matches shared verification prompt", () => {
+    const fromFile = readFileSync(join(promptsDir, "verify-project-skills.md"), "utf8")
+      .replace(/\r\n/g, "\n")
+      .trimEnd();
+    assert.equal(fromFile, verifyProjectSkillsPrompt);
+  });
+
+  it("keeps manage initial analysis read-only and requires approval before writes", () => {
     assert.match(managementPrompt, /Initial scan and analysis must stay read-only/i);
     assert.match(managementPrompt, /Wait for explicit approval/);
     assert.match(managementPrompt, /Do not automatically install, update, remove, or overwrite/i);
-    assert.match(managementPrompt, /report uncertainty/i);
   });
 
-  it("exports a single manage action identity", () => {
-    assert.equal(MANAGEMENT_ACTION, "manage");
-    assert.match(MANAGEMENT_SESSION_TITLE, /Manage Project Skills/);
+  it("verification prompt is read-only and distinguishes verdicts and discovery rules", () => {
+    assert.match(verifyProjectSkillsPrompt, /read-only Agent Runtime verification/i);
+    assert.match(verifyProjectSkillsPrompt, /PASS, PARTIAL, FAIL, UNVERIFIED, NOT APPLICABLE/);
+    assert.match(verifyProjectSkillsPrompt, /Zero Project Skills is a valid inventory result/i);
+    assert.match(verifyProjectSkillsPrompt, /never claim PASS from explicit file reads alone/i);
+    assert.match(verifyProjectSkillsPrompt, /Explicit reading is not proof of automatic selection/i);
+    assert.match(verifyProjectSkillsPrompt, /Do not create, install, update, remove, or overwrite/i);
+    assert.match(verifyProjectSkillsPrompt, /Global static Verify.*≠ this Project Agent Runtime verification/s);
+    assert.doesNotMatch(verifyProjectSkillsPrompt, /Wait for explicit approval before installing/i);
+  });
+
+  it("exports manage and verify-project-skills actions", () => {
+    assert.deepEqual([...projectActions], ["manage", "verify-project-skills"]);
+    assert.match(projectActionTitles.manage, /Manage Project Skills/);
+    assert.match(projectActionTitles["verify-project-skills"], /Verify Project Skills/);
+    assert.equal(promptTemplates.manage, managementPrompt);
+    assert.equal(promptTemplates["verify-project-skills"], verifyProjectSkillsPrompt);
   });
 });

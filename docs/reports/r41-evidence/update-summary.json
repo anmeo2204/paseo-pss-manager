@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "pluginBackupPath": "/var/folders/tv/40j0n6b921xgcz_wgw7h0mn00000gn/T/paseo-pss-manager-backups/backup-1796482782843-7UzpK4",
+  "durableBackupPath": "~/.pss-r41-backup/global-v1.0.0-before-v1.0.1-1796482784256",
+  "checksumOk": true,
+  "hashes": {
+    "SKILL.md": "ec2259018ee26c8f73d1d47dbf6acd0b23eb0659e060dc4f62b56063c06296c9",
+    "references/capability-assessment.md": "48436ab7a4a6c7ba1f60a308e9b37b092a665550675560f821452637844b586a",
+    "references/discovery-review.md": "11e80c5a614187014efa128e02e3823572df60bc69f68877a686b0744a92fba9"
+  },
+  "matchesPin": true,
+  "verifyOk": true,
+  "rollbackReady": true
+}

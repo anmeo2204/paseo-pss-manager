@@ -2,7 +2,7 @@
 
 Paseo plugin for [Project Skills System (PSS)](https://github.com/anmeo2204/project-skills-system) global maintenance and project skill management sessions.
 
-**Version:** 1.0.1 (plugin package; Core pin `v1.0.1`)  
+**Version:** 1.0.2 (plugin package; Core pin `v1.0.2`)  
 **Target runtime:** Paseo / `@getpaseo/*` **0.18.1**
 
 ## What it does
@@ -33,7 +33,7 @@ Status is inspected automatically. Actions are contextual:
 |---|---|
 | Missing | **Install** — pinned three-file Global Skill only |
 | Installed and matches supported pin | **Verify** — inventory + checksums (static) |
-| Known older revision (e.g. exact `v1.0.0` two-file) | **Update** — sync to pinned `v1.0.1` after backup (confirmation required) |
+| Known older revision (e.g. exact `v1.0.1` / `v1.0.0`) | **Update** — sync to pinned `v1.0.2` after backup (confirmation required) |
 | Unknown/customized or filesystem conflict | Warning; Update blocked |
 
 No automatic latest-release tracking. Production Global updates require separate approval.
@@ -42,13 +42,13 @@ No automatic latest-release tracking. Production Global updates require separate
 
 | Field | Value |
 |---|---|
-| Release | `v1.0.1` |
-| Immutable commit | `04f252cb1ec5cb608ed97727de6ff2779c63c168` |
+| Release | `v1.0.2` |
+| Immutable commit | `8408a7ad6318eae66c6505e3153c78b6c5f533a1` |
 | Source | `https://github.com/anmeo2204/project-skills-system.git` |
 | Target | `~/.agents/skills/manage-project-skills/` |
 | Files | `SKILL.md`, `references/capability-assessment.md`, `references/discovery-review.md` |
 
-Known revisions for safe Update include exact `v1.0.0` (two files) and the earlier pilot install. See `shared/pss-pin.ts` and Core [closure handoff](https://github.com/anmeo2204/project-skills-system/blob/main/docs/reports/R-release-v1.0.1-closure.md).
+Known revisions for safe Update include exact `v1.0.1` (three files), `v1.0.0` (two files), and the earlier pilot install. See `shared/pss-pin.ts` and Core [closure handoff](https://github.com/anmeo2204/project-skills-system/blob/main/docs/reports/R-release-v1.0.2-closure.md).
 
 ## Development
 
@@ -71,5 +71,5 @@ npx @getpaseo/cli@0.18.1 plugin reload paseo-pss-manager
 index.client.tsx / client/main-screen.tsx
 index.server.ts / server/global-pss.ts
 shared/pss-pin.ts prompts/ session helpers
-docs/reports/   # M0–M3, R3
+docs/reports/   # M0–M3, R3–R5
 ```

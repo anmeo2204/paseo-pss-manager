@@ -1,14 +1,16 @@
 /** Plugin package version (keep in sync with package.json). */
-export const PLUGIN_VERSION = "1.0.1" as const;
+export const PLUGIN_VERSION = "1.0.2" as const;
 
-/** Official PSS Global Management Skill pin (immutable release commit for tag v1.0.1). */
-export const PSS_RELEASE = "v1.0.1" as const;
+/** Official PSS Global Management Skill pin (immutable release commit for tag v1.0.2). */
+export const PSS_RELEASE = "v1.0.2" as const;
 export const PSS_REPO_URL = "https://github.com/anmeo2204/project-skills-system.git";
-/** `git rev-parse v1.0.1^{commit}` — immutable released commit, not mutable main. */
-export const PSS_COMMIT = "04f252cb1ec5cb608ed97727de6ff2779c63c168";
+/** `git rev-parse v1.0.2^{commit}` — immutable released commit, not mutable main. */
+export const PSS_COMMIT = "8408a7ad6318eae66c6505e3153c78b6c5f533a1";
 export const PSS_SKILL_ID = "manage-project-skills" as const;
 
 /** Previous release peeled commit (known revision for safe Update). */
+export const PSS_V101_COMMIT = "04f252cb1ec5cb608ed97727de6ff2779c63c168";
+/** Earlier release peeled commit (known revision for safe Update). */
 export const PSS_V100_COMMIT = "b5b0c7013783a7528e2e1749dad4317da9c68e59";
 
 export type PinFile = {
@@ -18,6 +20,22 @@ export type PinFile = {
 
 /** Supported target pin: Global Update syncs installed content to this release, not to latest upstream. */
 export const PSS_GLOBAL_FILES: readonly PinFile[] = [
+  {
+    relativePath: "SKILL.md",
+    sha256: "f46face17b0100a2410ed15066e6420c58ef927ce98b7c0004dba21514cb714d",
+  },
+  {
+    relativePath: "references/capability-assessment.md",
+    sha256: "8c02e64e22d0f6aab60588fb7a039b602885412a70075187a9de5390707d42e8",
+  },
+  {
+    relativePath: "references/discovery-review.md",
+    sha256: "21480eaf1baa0eab0243cccac6bc67ce4870c54ed75c3607197c60053206158e",
+  },
+];
+
+/** Exact three-file v1.0.1 package (safe Update source). */
+export const PSS_V101_FILES: readonly PinFile[] = [
   {
     relativePath: "SKILL.md",
     sha256: "ec2259018ee26c8f73d1d47dbf6acd0b23eb0659e060dc4f62b56063c06296c9",
@@ -57,10 +75,16 @@ export const PSS_KNOWN_REVISIONS: readonly {
   files: readonly PinFile[];
 }[] = [
   {
-    id: "v1.0.1",
+    id: "v1.0.2",
     commit: PSS_COMMIT,
-    label: "PSS v1.0.1",
+    label: "PSS v1.0.2",
     files: PSS_GLOBAL_FILES,
+  },
+  {
+    id: "v1.0.1",
+    commit: PSS_V101_COMMIT,
+    label: "PSS v1.0.1",
+    files: PSS_V101_FILES,
   },
   {
     id: "v1.0.0",

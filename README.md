@@ -21,7 +21,7 @@ One compact screen:
 Each click creates **one new** native Paseo Agent Session in the selected project with the selected provider.
 
 - **Manage** — unified management prompt; initial analysis read-only; Skill changes need explicit approval.
-- **Verify Project Skills** — structured runtime verification (PASS / PARTIAL / FAIL / UNVERIFIED / NOT APPLICABLE). Does not mutate Skills or project files. Explicit file reads are not proof of native discovery.
+- **Verify Project Skills** — structured runtime verification (PASS / PARTIAL / FAIL / UNVERIFIED / NOT APPLICABLE). Does not mutate Skills or project files. Explicit file reads are not proof of native discovery. Scores Global vs Project catalog separately; on Cursor, path-scoped Project Skills (`paths:` frontmatter) may be absent from `<agent_skills>` per PSS Core limitation.
 
 Global static Verify ≠ Project Agent Runtime verification.
 

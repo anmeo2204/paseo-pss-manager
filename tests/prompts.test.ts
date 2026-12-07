@@ -42,6 +42,10 @@ describe("project prompts", () => {
     assert.match(verifyProjectSkillsPrompt, /Explicit reading is not proof of automatic selection/i);
     assert.match(verifyProjectSkillsPrompt, /Do not create, install, update, remove, or overwrite/i);
     assert.match(verifyProjectSkillsPrompt, /Global static Verify.*≠ this Project Agent Runtime verification/s);
+    assert.match(verifyProjectSkillsPrompt, /filesystem inventory PASS ≠ native catalog discovery PASS/);
+    assert.match(verifyProjectSkillsPrompt, /Score \*\*Global\*\* and \*\*Project\*\* separately/);
+    assert.match(verifyProjectSkillsPrompt, /frontmatter `paths:`/);
+    assert.match(verifyProjectSkillsPrompt, /documented Core limitation/);
     assert.doesNotMatch(verifyProjectSkillsPrompt, /Wait for explicit approval before installing/i);
   });
 

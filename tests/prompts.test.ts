@@ -8,6 +8,7 @@ import {
   projectActionTitles,
   projectActions,
   promptTemplates,
+  scanToolsPrompt,
   verifyProjectSkillsPrompt,
 } from "../shared/prompts";
 
@@ -26,6 +27,26 @@ describe("project prompts", () => {
       .replace(/\r\n/g, "\n")
       .trimEnd();
     assert.equal(fromFile, verifyProjectSkillsPrompt);
+  });
+
+  it("scan-tools.md matches shared scan prompt", () => {
+    const fromFile = readFileSync(join(promptsDir, "scan-tools.md"), "utf8").replace(/\r\n/g, "\n").trimEnd();
+    assert.equal(fromFile, scanToolsPrompt);
+  });
+
+  it("scan prompt delegates to Core section, stays read-only and ends with approval", () => {
+    assert.match(scanToolsPrompt, /manage-project-skills/);
+    assert.match(scanToolsPrompt, /references\/capability-assessment\.md/);
+    assert.match(scanToolsPrompt, /Công cụ và skill ngoài `\.agents\/`/);
+    assert.match(scanToolsPrompt, /older than PSS v1\.1\.0\), report that and stop/);
+    assert.match(scanToolsPrompt, /read-only/i);
+    assert.match(scanToolsPrompt, /only with `command -v`/);
+    assert.match(scanToolsPrompt, /Do not run `--help`/);
+    assert.match(scanToolsPrompt, /Do not open secrets files such as `\.env`/);
+    assert.match(scanToolsPrompt, /Record every global path you scanned/);
+    assert.match(scanToolsPrompt, /verified, hypothesis, or unverified/);
+    assert.match(scanToolsPrompt, /report it as a conflict and do not follow it/);
+    assert.match(scanToolsPrompt, /End with an approval question that lists each proposed operation and its target path, then stop/);
   });
 
   it("keeps manage initial analysis read-only and requires approval before writes", () => {
@@ -49,8 +70,10 @@ describe("project prompts", () => {
     assert.doesNotMatch(verifyProjectSkillsPrompt, /Wait for explicit approval before installing/i);
   });
 
-  it("exports manage and verify-project-skills actions", () => {
-    assert.deepEqual([...projectActions], ["manage", "verify-project-skills"]);
+  it("exports manage, verify-project-skills and scan-tools actions", () => {
+    assert.deepEqual([...projectActions], ["manage", "verify-project-skills", "scan-tools"]);
+    assert.equal(projectActionTitles["scan-tools"], "PSS — Scan Tools & External Skills");
+    assert.equal(promptTemplates["scan-tools"], scanToolsPrompt);
     assert.match(projectActionTitles.manage, /Manage Project Skills/);
     assert.match(projectActionTitles["verify-project-skills"], /Verify Project Skills/);
     assert.equal(promptTemplates.manage, managementPrompt);

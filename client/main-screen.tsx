@@ -312,6 +312,13 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
             disabled={busy || !selectedProject || !selectedProvider}
             onPress={() => void runProjectAction("verify-project-skills")}
           />
+          <SettingsAction
+            label="Scan Tools & External Skills"
+            hint="Opens one new read-only Agent Session that scans tools and Skills outside .agents/ (Core v1.1.0+). Ends with an approval question; nothing is written."
+            actionLabel={projectBusy === "scan-tools" ? "Starting…" : "Scan"}
+            disabled={busy || !selectedProject || !selectedProvider}
+            onPress={() => void runProjectAction("scan-tools")}
+          />
         </SettingsCard>
       </SettingsSection>
 
@@ -339,7 +346,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {showInstall ? (
             <SettingsAction
               label="Install"
-              hint="Install the pinned Global Management Skill only (three-file v1.0.2 package)."
+              hint={`Install the pinned Global Management Skill only (three-file ${PSS_RELEASE} package).`}
               actionLabel="Install…"
               disabled={busy}
               onPress={() => setConfirm("install")}
@@ -357,7 +364,7 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           {showUpdate ? (
             <SettingsAction
               label="Update"
-              hint="Sync a known Global revision to pinned v1.0.2 after backup. Confirmation required."
+              hint={`Sync a known Global revision to pinned ${PSS_RELEASE} after backup. Confirmation required.`}
               actionLabel="Update…"
               disabled={busy}
               onPress={() => setConfirm("update")}
@@ -397,8 +404,8 @@ export function MainScreen({ theme, host, layout, navigation }: PluginScreenProp
           <View style={{ gap: 12 }}>
             <Text style={{ color: theme.colors.foreground }}>
               {confirm === "install"
-                ? "This installs the pinned manage-project-skills files (v1.0.2, three files) into ~/.agents/skills/. Existing targets are never overwritten. Project Skills are not installed by this action."
-                : "This backs up the current known Global skill revision, then syncs it to pinned PSS v1.0.2 (three-file package, not latest upstream). Local/custom content is blocked."}
+                ? `This installs the pinned manage-project-skills files (${PSS_RELEASE}, three files) into ~/.agents/skills/. Existing targets are never overwritten. Project Skills are not installed by this action.`
+                : `This backs up the current known Global skill revision, then syncs it to pinned PSS ${PSS_RELEASE} (three-file package, not latest upstream). Local/custom content is blocked.`}
             </Text>
             <Text style={{ color: theme.colors.foregroundMuted }}>
               Pin: {status?.pin.release ?? PSS_RELEASE} @ {(status?.pin.commit ?? PSS_COMMIT).slice(0, 12)}
